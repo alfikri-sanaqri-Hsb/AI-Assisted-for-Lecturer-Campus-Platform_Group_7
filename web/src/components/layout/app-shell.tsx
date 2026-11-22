@@ -4,6 +4,8 @@ import { Icon } from "@/components/ui/icon";
 import { NavLink } from "@/components/layout/nav-link";
 import { NAV_BY_ROLE, type NavItem } from "@/lib/navigation";
 import { ROLE_META, type Role } from "@/lib/roles";
+import { LogoutButton } from "@/components/auth/logout-button";
+import { isApiDomain } from "@/config/data-source";
 
 const navBase =
   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150";
@@ -42,6 +44,7 @@ export function AppShell({
   const groups = NAV_BY_ROLE[role];
   const otherRole: Role = role === "admin" ? "mentor" : "admin";
   const other = ROLE_META[otherRole];
+  const realAuth = isApiDomain("auth");
 
   return (
     <div className="min-h-dvh bg-surface text-ink font-sans selection:bg-brand-100 selection:text-brand-800">
@@ -118,12 +121,22 @@ export function AppShell({
           <p className="mt-1 text-ink/80">
             Sedang aktif sebagai <strong className="text-brand-700">{meta.label}</strong>. Jelajahi antarmuka peran lainnya:
           </p>
+          {realAuth ? (
+            <span
+              aria-disabled="true"
+              title="Pratinjau lintas peran tidak tersedia saat login sungguhan"
+              className="mt-3 inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-white/60 px-3 py-1.5 text-xs font-semibold text-muted"
+            >
+              Pratinjau {other.label} tidak tersedia
+            </span>
+          ) : (
           <Link
             href={other.dashboardHref}
             className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-semibold text-brand-600 shadow-xs hover:bg-white hover:text-brand-700 hover:shadow transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           >
             Buka tampilan {other.label} &rarr;
           </Link>
+          )}
         </div>
       </aside>
 
@@ -181,6 +194,7 @@ export function AppShell({
               <p className="text-sm font-semibold text-ink">{meta.sampleUser.name}</p>
               <p className="text-xs text-muted">{meta.sampleUser.roleNote}</p>
             </div>
+            {realAuth ? <LogoutButton /> : null}
           </div>
         </header>
 
