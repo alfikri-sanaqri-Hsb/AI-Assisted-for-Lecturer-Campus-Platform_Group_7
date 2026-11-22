@@ -32,47 +32,9 @@ import type {
   AuditLog,
   ContentStatus,
 } from "@/types";
-import { API_BASE_URL } from "@/config/data-source";
+import { request as fetchApi } from "@/lib/api/http";
 
-export class ApiRequestError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-    public readonly code?: string,
-    public readonly details?: unknown,
-  ) {
-    super(message);
-    this.name = "ApiRequestError";
-  }
-}
-
-async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const baseUrl = API_BASE_URL.replace(/\/$/, "");
-  const path = endpoint.replace(/^\//, "");
-  const res = await fetch(`${baseUrl}/${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-  if (!res.ok) {
-    const payload = await res.json().catch(() => null) as
-      | { message?: string; error?: string; code?: string; details?: unknown }
-      | null;
-    throw new ApiRequestError(
-      payload?.message || payload?.error || `API request failed with status ${res.status}.`,
-      res.status,
-      payload?.code,
-      payload?.details,
-    );
-  }
-
-  if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  return text ? (JSON.parse(text) as T) : (undefined as T);
-}
+export { ApiRequestError } from "@/lib/api/errors";
 
 export class ApiStudentRepository implements IStudentRepository {
   async getAll(): Promise<Student[]> {
