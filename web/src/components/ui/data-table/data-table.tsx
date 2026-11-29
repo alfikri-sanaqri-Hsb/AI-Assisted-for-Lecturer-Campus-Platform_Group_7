@@ -84,6 +84,10 @@ export interface DataTableProps<T extends { id: RowId }> {
 
   renderCustomDetail?: (item: T) => ReactNode;
   customRowActions?: (item: T) => ReactNode;
+  /** Kontrol visibilitas aksi Ubah per baris (default: semua baris boleh bila canEdit aktif). */
+  canEditRow?: (item: T) => boolean;
+  /** Kontrol visibilitas aksi Hapus per baris (default: semua baris boleh bila canDelete aktif). */
+  canDeleteRow?: (item: T) => boolean;
   exportFileName?: string;
   initialPageSize?: number;
 }
@@ -136,6 +140,8 @@ export function DataTable<T extends { id: RowId }>({
   onRefresh,
   renderCustomDetail,
   customRowActions,
+  canEditRow,
+  canDeleteRow,
   exportFileName = "data-sahabat-alfary",
   initialPageSize = 5,
 }: DataTableProps<T>) {
@@ -910,7 +916,7 @@ export function DataTable<T extends { id: RowId }>({
                           <Icon name="eye" className="size-4" />
                         </button>
 
-                        {canEdit && (
+                        {canEdit && (!canEditRow || canEditRow(item)) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -925,7 +931,7 @@ export function DataTable<T extends { id: RowId }>({
                           </button>
                         )}
 
-                        {canDelete && (
+                        {canDelete && (!canDeleteRow || canDeleteRow(item)) && (
                           <button
                             type="button"
                             onClick={() => {

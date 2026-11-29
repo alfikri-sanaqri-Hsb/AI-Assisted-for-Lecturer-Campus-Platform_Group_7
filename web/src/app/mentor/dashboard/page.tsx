@@ -19,25 +19,25 @@ export default async function MentorDashboardPage() {
 
   const stats = [
     {
-      id: "assigned-students",
-      label: "Siswa Binaan Aktif",
-      value: data.assignedStudentsCount,
-      hint: "Siswa persiapan SNBT yang ditugaskan",
-      icon: "users" as IconName,
-    },
-    {
       id: "own-materials",
       label: "Materi Saya",
       value: data.ownMaterialsCount,
-      hint: `${data.publishedCount} modul telah terbit ke siswa`,
+      hint: `${data.publishedCount} konten telah terbit ke siswa`,
       icon: "book" as IconName,
     },
     {
       id: "own-questions",
       label: "Bank Soal Saya",
       value: data.ownQuestionsCount,
-      hint: `${data.pendingReviewCount} butir menunggu verifikasi`,
+      hint: `${data.pendingReviewCount} konten menunggu verifikasi`,
       icon: "file" as IconName,
+    },
+    {
+      id: "own-tryouts",
+      label: "Paket TryOut Saya",
+      value: data.ownTryoutsCount,
+      hint: "Paket simulasi UTBK-SNBT yang disusun",
+      icon: "clipboard" as IconName,
     },
     {
       id: "needs-revision",
@@ -52,7 +52,7 @@ export default async function MentorDashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard Mentor Akademik"
-        description="Pantau pencapaian belajar siswa binaan dan kelola modul materi persiapan UTBK-SNBT."
+        description="Kelola modul materi, butir bank soal, paket tryout, dan pantau jadwal sesi persiapan UTBK-SNBT."
       />
 
       <SimulationBanner />
@@ -61,12 +61,12 @@ export default async function MentorDashboardPage() {
         id="judul-sambutan-mentor"
         eyebrow="Portal Mentor Akademik Sahabat Alfary"
         heading="Selamat Mengajar, Mentor Sahabat Alfary"
-        text="Bimbing siswa binaan Anda mencapai skor target PTN impian, periksa hasil latihan tryout, susun naskah materi dan butir soal latihan, serta ajukan paket tryout ke admin."
+        text="Susun naskah materi pembelajaran dan butir soal berstandar nasional, kelola paket simulasi tryout, ajukan kurasi ke admin, dan pantau jadwal sesi bimbingan."
       />
 
       <StatSection
         id="judul-ringkasan-mentor"
-        title="Ringkasan Beban Bimbingan & Konten Akademik"
+        title="Ringkasan Konten & Kurasi Akademik"
         stats={stats}
       />
 
@@ -76,26 +76,6 @@ export default async function MentorDashboardPage() {
           Pusat Kerja Akademik
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Link
-            href="/mentor/students"
-            className="group flex flex-col justify-between rounded-card border border-line/80 bg-white/70 p-4 shadow-glass transition-all hover:bg-white hover:shadow-md"
-          >
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 border border-brand-100 group-hover:scale-105 transition-transform">
-                <Icon name="users" className="size-5" />
-              </span>
-              <div>
-                <p className="font-semibold text-ink group-hover:text-brand-600 transition-colors">
-                  Siswa Binaan
-                </p>
-                <p className="text-xs text-muted">{data.assignedStudentsCount} siswa dalam bimbingan</p>
-              </div>
-            </div>
-            <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
-              Buka Pantauan Siswa &rarr;
-            </span>
-          </Link>
-
           <Link
             href="/mentor/materials"
             className="group flex flex-col justify-between rounded-card border border-line/80 bg-white/70 p-4 shadow-glass transition-all hover:bg-white hover:shadow-md"
@@ -153,6 +133,26 @@ export default async function MentorDashboardPage() {
             </div>
             <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
               Susun Paket TryOut &rarr;
+            </span>
+          </Link>
+
+          <Link
+            href="/mentor/schedules"
+            className="group flex flex-col justify-between rounded-card border border-line/80 bg-white/70 p-4 shadow-glass transition-all hover:bg-white hover:shadow-md"
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 border border-brand-100 group-hover:scale-105 transition-transform">
+                <Icon name="calendar" className="size-5" />
+              </span>
+              <div>
+                <p className="font-semibold text-ink group-hover:text-brand-600 transition-colors">
+                  Jadwal Sesi Saya
+                </p>
+                <p className="text-xs text-muted">{data.upcomingSchedules.length} agenda terdekat</p>
+              </div>
+            </div>
+            <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
+              Lihat Jadwal Bimbingan &rarr;
             </span>
           </Link>
         </div>

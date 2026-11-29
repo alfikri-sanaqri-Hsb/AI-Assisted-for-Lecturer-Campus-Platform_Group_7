@@ -52,10 +52,6 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       items: [{ label: "Dashboard", icon: "dashboard", href: "/mentor/dashboard" }],
     },
     {
-      title: "Pengguna",
-      items: [{ label: "Siswa Binaan", icon: "users", href: "/mentor/students" }],
-    },
-    {
       title: "Akademik",
       items: [
         { label: "Materi Pembelajaran", icon: "book", href: "/mentor/materials" },

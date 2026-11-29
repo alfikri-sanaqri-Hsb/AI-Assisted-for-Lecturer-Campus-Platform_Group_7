@@ -12,10 +12,11 @@ import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
 import { questionBankService } from "@/services";
-import type { QuestionBankItem } from "@/types";
-import type { ColumnDef } from "@/components/ui/data-table/types";
+import { MOCK_IDENTITIES } from "@/config/mock-identities";
+import type { QuestionBankItem, QuestionDifficulty, ContentStatus } from "@/types";
+import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 
-const ADMIN_NAME = "Administrator Alfary";
+const ADMIN_NAME = MOCK_IDENTITIES.admin.name;
 
 export function AdminQuestionBankManagement() {
   const [questions, setQuestions] = useState<QuestionBankItem[]>([]);
@@ -131,6 +132,98 @@ export function AdminQuestionBankManagement() {
     }
   };
 
+  const questionFormFields: FormField[] = [
+    { name: "code", label: "Kode Butir Soal", type: "text", required: true, placeholder: "Contoh: SOAL-PK-011" },
+    {
+      name: "subtest",
+      label: "Mata Uji Subtes",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Penalaran Umum (PU)", value: "Penalaran Umum (PU)" },
+        { label: "Pengetahuan Kuantitatif (PK)", value: "Pengetahuan Kuantitatif (PK)" },
+        { label: "Pemahaman Bacaan & Menulis (PBM)", value: "Pemahaman Bacaan & Menulis (PBM)" },
+        { label: "Pengetahuan & Pemahaman Umum (PPU)", value: "Pengetahuan & Pemahaman Umum (PPU)" },
+        { label: "Literasi Bahasa Indonesia", value: "Literasi Bahasa Indonesia" },
+        { label: "Literasi Bahasa Inggris", value: "Literasi Bahasa Inggris" },
+        { label: "Penalaran Matematika (PM)", value: "Penalaran Matematika (PM)" },
+      ],
+      defaultValue: "Pengetahuan Kuantitatif (PK)",
+    },
+    { name: "topic", label: "Topik / Bab Materi", type: "text", required: true, placeholder: "Contoh: Fungsi Polinomial & Sisa Bagi" },
+    {
+      name: "difficulty",
+      label: "Tingkat Kesulitan",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Mudah", value: "Mudah" },
+        { label: "Sedang", value: "Sedang" },
+        { label: "Sulit", value: "Sulit" },
+      ],
+      defaultValue: "Sedang",
+    },
+    { name: "questionText", label: "Narasi Naskah Soal", type: "textarea", required: true, placeholder: "Tuliskan naskah butir soal secara lengkap..." },
+    { name: "optA", label: "Pilihan Jawaban A", type: "text", required: true, placeholder: "Teks opsi A" },
+    { name: "optB", label: "Pilihan Jawaban B", type: "text", required: true, placeholder: "Teks opsi B" },
+    { name: "optC", label: "Pilihan Jawaban C", type: "text", required: true, placeholder: "Teks opsi C" },
+    { name: "optD", label: "Pilihan Jawaban D", type: "text", required: true, placeholder: "Teks opsi D" },
+    { name: "optE", label: "Pilihan Jawaban E", type: "text", required: true, placeholder: "Teks opsi E" },
+    {
+      name: "correctAnswer",
+      label: "Kunci Jawaban Benar",
+      type: "select",
+      required: true,
+      options: [
+        { label: "A", value: "A" },
+        { label: "B", value: "B" },
+        { label: "C", value: "C" },
+        { label: "D", value: "D" },
+        { label: "E", value: "E" },
+      ],
+      defaultValue: "A",
+    },
+    { name: "explanation", label: "Pembahasan & Analisis Solusi", type: "textarea", required: true, placeholder: "Langkah penyelesaian lengkap..." },
+    {
+      name: "status",
+      label: "Status Awal",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Simpan sebagai Draf (DRAFT)", value: "DRAFT" },
+        { label: "Masuk Antrean Verifikasi (SUBMITTED)", value: "SUBMITTED" },
+      ],
+      defaultValue: "DRAFT",
+    },
+  ];
+
+  const handleCreateQuestion = async (newFields: Record<string, string | number>) => {
+    await questionBankService.createQuestion(
+      {
+        code: String(newFields.code),
+        subtest: String(newFields.subtest),
+        topic: String(newFields.topic),
+        difficulty: (newFields.difficulty as QuestionDifficulty) || "Sedang",
+        questionText: String(newFields.questionText),
+        options: [
+          { key: "A", text: String(newFields.optA || "Opsi A") },
+          { key: "B", text: String(newFields.optB || "Opsi B") },
+          { key: "C", text: String(newFields.optC || "Opsi C") },
+          { key: "D", text: String(newFields.optD || "Opsi D") },
+          { key: "E", text: String(newFields.optE || "Opsi E") },
+        ],
+        correctAnswer: (newFields.correctAnswer as "A" | "B" | "C" | "D" | "E") || "A",
+        explanation: String(newFields.explanation),
+        authorId: MOCK_IDENTITIES.admin.id,
+        authorName: ADMIN_NAME,
+        status: (newFields.status as ContentStatus) || "DRAFT",
+        isActive: true,
+      },
+      "admin"
+    );
+    await loadData();
+  };
+
   const columns: ColumnDef<QuestionBankItem>[] = [
     {
       key: "code",
@@ -238,6 +331,7 @@ export function AdminQuestionBankManagement() {
               "PUBLISHED",
               "SUBMITTED",
               "APPROVED",
+              "DRAFT",
               "REJECTED",
               "DEACTIVATED",
             ]),
@@ -252,7 +346,9 @@ export function AdminQuestionBankManagement() {
             ],
           },
         ]}
-        capabilities={{ delete: false }}
+        formFields={questionFormFields}
+        onItemCreate={handleCreateQuestion}
+        capabilities={{ create: true, edit: false, delete: false }}
         customRowActions={(item) => {
           const busy = isPending(item.id);
           return (

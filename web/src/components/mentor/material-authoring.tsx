@@ -202,6 +202,8 @@ export function MentorMaterialAuthoring() {
         onItemCreate={handleCreate}
         onItemUpdate={handleUpdate}
         onItemDelete={handleDelete}
+        canEditRow={(item) => item.status !== "PUBLISHED"}
+        canDeleteRow={(item) => item.status === "DRAFT" || item.status === "REJECTED"}
         capabilities={{ delete: true }}
         fieldLabels={{
           title: "Judul Modul",

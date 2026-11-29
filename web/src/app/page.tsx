@@ -86,7 +86,7 @@ export default function RootHomePage() {
                 Portal Mentor Akademik
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-muted leading-relaxed">
-                Pantau perkembangan siswa binaan aktif, susun materi modul teori, buat butir bank soal, kelola paket simulasi tryout, dan pantau jadwal bimbingan.
+                Susun materi modul teori, buat butir bank soal, kelola paket simulasi tryout, dan pantau jadwal bimbingan.
               </p>
             </div>
             <div className="mt-6 flex items-center gap-1.5 text-xs font-bold text-sky-600 group-hover:underline">

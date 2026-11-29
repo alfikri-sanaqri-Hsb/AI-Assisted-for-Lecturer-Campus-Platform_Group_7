@@ -95,14 +95,16 @@ export class QuestionBankService {
   }
 
   /**
-   * Membuat draf soal baru (Kewenangan Mentor).
+   * Membuat draf soal baru (Kewenangan Mentor & Admin).
+   * Catatan: Izin membuat soal tidak memberi Admin hak untuk mengedit
+   * atau memodifikasi naskah soal milik Mentor.
    */
   async createQuestion(
     data: Omit<QuestionBankItem, "id" | "history" | "createdAt" | "updatedAt" | "duplicateFlag">,
     requesterRole: "admin" | "mentor"
   ): Promise<QuestionBankItem> {
-    if (requesterRole !== "mentor") {
-      throw new Error("Akses Ditolak: Pembuatan draf butir soal merupakan kewenangan Mentor/Tim Akademik.");
+    if (requesterRole !== "mentor" && requesterRole !== "admin") {
+      throw new Error("Akses Ditolak: Peran tidak memiliki izin membuat butir soal.");
     }
 
     const dupCheck = await this.checkDuplication(data.questionText, data.topic);

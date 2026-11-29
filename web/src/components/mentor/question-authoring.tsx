@@ -263,6 +263,8 @@ export function MentorQuestionAuthoring() {
         onItemCreate={handleCreate}
         onItemUpdate={handleUpdate}
         onItemDelete={handleDelete}
+        canEditRow={(item) => item.status !== "PUBLISHED"}
+        canDeleteRow={(item) => item.status === "DRAFT" || item.status === "REJECTED"}
         capabilities={{ delete: true }}
         customRowActions={(item) => (
           <div className="flex items-center gap-1 mr-1">
