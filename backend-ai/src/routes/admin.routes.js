@@ -60,10 +60,7 @@ router.post('/tryouts/:id/questions', adminTryoutController.createQuestion);
 router.put('/questions/:id', web.updateQuestion);
 router.delete('/questions/:id', web.deleteQuestion);
 
-// ---------- fix8: penugasan mentor ke siswa ----------
-router.get('/mentors/:id/students', web.listMentorStudents);
-router.post('/mentors/:id/students', web.assignStudent);
-router.delete('/mentors/:id/students/:studentId', web.unassignStudent);
+// ---------- jadwal mentor ----------
 router.get('/mentors/:id/schedules', web.listSchedulesByMentor);
 
 // ---------- fix8: izin / status / profil mentor ----------
