@@ -29,6 +29,8 @@ const adminRoutes = require('./src/routes/admin.routes');
 const mentorPanelRoutes = require('./src/routes/mentor.panel.routes');
 const paymentRoutes = require('./src/routes/payment.routes');
 const uploadRoutes = require('./src/routes/upload.routes');
+const proctorRoutes = require('./src/routes/proctor.routes');
+const notificationRoutes = require('./src/routes/notification.routes');
 
 // Mengimpor database agar koneksi dicek saat server start
 require('./src/config/database');
@@ -81,6 +83,9 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/ptn', ptnRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/panel/mentor', mentorPanelRoutes);
+app.use('/api/proctor', proctorRoutes);
+app.use('/api/notifications', notificationRoutes);
+
 
 // 4. 404: jika tidak ada route yang cocok
 app.use((req, res) => {
@@ -95,4 +100,5 @@ app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`\n🚀 Server running on http://localhost:${PORT}\n`);
+  require('./src/services/reminder.service').start();
 });
