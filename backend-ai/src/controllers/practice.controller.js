@@ -3,7 +3,7 @@ const practiceModel = require('../models/practice.model');
 const { recordActivity } = require('../models/progress.model');
 const { toWibDate } = require('../utils/streak');
 
-const OPTIONS = ['A', 'B', 'C', 'D'];
+const { cleanAnswer, gradeAnswer } = require('../utils/grading');
 
 // GET /api/practice/questions?subject=Penalaran Umum&limit=10
 async function getQuestions(req, res, next) {
@@ -18,7 +18,8 @@ async function getQuestions(req, res, next) {
 }
 
 // POST /api/practice/submit
-// Body: { "answers": [{ "question_id": 1, "selected_option": "B" }] }
+// Body: { "answers": [{ "question_id": 1, "selected_option": "B" }, { "question_id": 2, "answer_text": "12" }] }
+// Pilihan ganda: selected_option (A-E). Isian singkat: answer_text.
 async function submitPractice(req, res, next) {
   try {
     const userId = req.user.id;
@@ -29,31 +30,19 @@ async function submitPractice(req, res, next) {
     }
 
     const cleaned = answers
-      .map((a) => ({
-        question_id: Number(a.question_id),
-        selected_option: a.selected_option ? String(a.selected_option).toUpperCase() : null,
-      }))
-      .filter(
-        (a) =>
-          Number.isInteger(a.question_id) &&
-          a.question_id > 0 &&
-          (a.selected_option === null || OPTIONS.includes(a.selected_option))
-      );
+      .map((a) => ({ question_id: Number(a && a.question_id), ...cleanAnswer(a) }))
+      .filter((a) => Number.isInteger(a.question_id) && a.question_id > 0);
 
     if (cleaned.length === 0) {
       return res.status(400).json({ success: false, message: 'Format jawaban tidak valid' });
     }
 
     const keys = await practiceModel.getCorrectOptions(cleaned.map((a) => a.question_id));
-    const keyMap = new Map(keys.map((k) => [k.id, k.correct_option]));
+    const keyMap = new Map(keys.map((k) => [k.id, k]));
 
     const rows = cleaned
       .filter((a) => keyMap.has(a.question_id))
-      .map((a) => ({
-        question_id: a.question_id,
-        selected_option: a.selected_option,
-        is_correct: a.selected_option === keyMap.get(a.question_id) ? 1 : 0,
-      }));
+      .map((a) => ({ question_id: a.question_id, ...gradeAnswer(keyMap.get(a.question_id), a) }));
 
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Soal tidak ditemukan' });

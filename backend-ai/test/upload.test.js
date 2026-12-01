@@ -64,3 +64,20 @@ test('mentor mengunggah PDF materi -> resource raw, profil tidak diubah', async 
   assert.equal(r.status, 201); assert.equal(r.body.data.resource_type, 'raw');
   assert.equal(state.profile, null);
 });
+
+test('purpose proctor: siswa boleh (hanya foto), mentor tidak, PDF ditolak', async () => {
+  const ok = await call({ query: { purpose: 'proctor' }, file: file(PNG, 'bukti.png') });
+  assert.equal(ok.status, 201);
+  assert.deepEqual(state.uploaded, { folder: 'proctor', resource: 'image' });
+  assert.equal((await call({ query: { purpose: 'proctor' }, file: file(PDF, 'a.pdf') })).status, 415);
+  assert.equal((await call({ user: { id: 9, role: 'mentor' }, query: { purpose: 'proctor' }, file: file(PNG, 'a.png') })).status, 403);
+});
+
+test('gambar soal (purpose=question): mentor/admin boleh, hanya gambar, siswa ditolak', async () => {
+  const mentor = { user: { id: 5, role: 'mentor' } };
+  const ok = await call({ ...mentor, query: { purpose: 'question' }, file: file(PNG, 'rumus.png') });
+  assert.equal(ok.status, 201);
+  assert.deepEqual(state.uploaded, { folder: 'question', resource: 'image' });
+  assert.equal((await call({ ...mentor, query: { purpose: 'question' }, file: file(PDF, 'soal.pdf') })).status, 415);
+  assert.equal((await call({ query: { purpose: 'question' }, file: file(PNG, 'rumus.png') })).status, 403);
+});

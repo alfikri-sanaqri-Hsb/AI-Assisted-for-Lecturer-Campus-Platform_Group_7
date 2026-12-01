@@ -10,6 +10,8 @@ const { parseListQuery, buildMeta } = require('../utils/listQuery');
 const { logAdminAction } = require('../utils/auditLog');
 const { hashPassword } = require('../utils/password');
 const pool = require('../config/database');
+const { parseQuestionBody: parseQuestionBodyShared } = require('../utils/questionInput');
+const { parseShortAnswers } = require('../utils/grading');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -31,16 +33,29 @@ function normalizeStatus(raw, allowed) {
 // option_a..e dirangkai jadi array options, plus field camelCase pendamping.
 function toQuestionRow(q) {
   if (!q) return null;
-  const options = [
-    { key: 'A', text: q.option_a },
-    { key: 'B', text: q.option_b },
-    { key: 'C', text: q.option_c },
-    { key: 'D', text: q.option_d },
-  ];
-  if (q.option_e !== null && q.option_e !== undefined && q.option_e !== '') {
-    options.push({ key: 'E', text: q.option_e });
+  const isShort = q.question_type === 'short_answer';
+  const options = [];
+  if (!isShort) {
+    options.push(
+      { key: 'A', text: q.option_a },
+      { key: 'B', text: q.option_b },
+      { key: 'C', text: q.option_c },
+      { key: 'D', text: q.option_d }
+    );
+    if (q.option_e !== null && q.option_e !== undefined && q.option_e !== '') {
+      options.push({ key: 'E', text: q.option_e });
+    }
   }
-  return { ...q, options, correct_answer: q.correct_option, question_text: q.question_text, history: [] };
+  const correctAnswers = isShort ? parseShortAnswers(q.short_answers) : [];
+  return {
+    ...q,
+    short_answers: isShort ? correctAnswers : null,
+    options,
+    correct_answer: isShort ? null : q.correct_option,
+    correct_answers: correctAnswers,
+    question_text: q.question_text,
+    history: [],
+  };
 }
 
 function toScheduleRow(s) {
@@ -285,50 +300,11 @@ const deleteStudent = handler(async (req, res) => {
   await logAdminAction(req, 'Hapus siswa', 'STUDENT', id, s.name);
   res.json({ success: true, message: 'Siswa dihapus', data: { id } });
 });
-
 /* ================= 3. BANK SOAL MANDIRI ================= */
 
-// Body soal diterima dua bentuk (dipakai adapter web maupun Postman):
-//  - bentuk web: { questionText, options: [{key:'A',text},...], correctAnswer, difficulty, explanation, ... }
-//  - bentuk backend: { question_text, option_a..option_e, correct_option, ... }
-// Aturan lama TETAP: option_a-d wajib. Baru di sini: boleh correct = E (wajib ada option_e).
-function parseQuestionBody(body = {}) {
-  const options = body.options;
-  let a; let b; let c; let d; let e;
-  if (Array.isArray(options)) {
-    const byKey = {};
-    for (const o of options) {
-      if (o && o.key) byKey[String(o.key).toUpperCase()] = o.text;
-    }
-    a = byKey.A; b = byKey.B; c = byKey.C; d = byKey.D; e = byKey.E;
-  } else {
-    a = body.option_a; b = body.option_b; c = body.option_c; d = body.option_d; e = body.option_e;
-  }
-  const q = {
-    tryout_id: (body.tryout_id === undefined || body.tryout_id === null || body.tryout_id === '')
-      ? null : v.int(body.tryout_id, 'tryout_id', { min: 1 }),
-    subject: v.str(body.subject || body.topic || body.subtest, 'subject', { max: 100, required: true }),
-    question_text: v.str(body.question_text || body.questionText, 'question_text', { max: 5000, required: true }),
-    option_a: v.str(a, 'option_a', { max: 5000, required: true }),
-    option_b: v.str(b, 'option_b', { max: 5000, required: true }),
-    option_c: v.str(c, 'option_c', { max: 5000, required: true }),
-    option_d: v.str(d, 'option_d', { max: 5000, required: true }),
-    option_e: v.str(e, 'option_e', { max: 5000 }),
-    correct_option: v.oneOf(
-      String(body.correct_option || body.correctAnswer || '').toUpperCase(),
-      'correct_option', ['A', 'B', 'C', 'D', 'E'], { required: true }
-    ),
-    difficulty: v.oneOf(
-      String(body.difficulty || 'sedang').toLowerCase(),
-      'difficulty', ['mudah', 'sedang', 'sulit']
-    ) || 'sedang',
-    explanation: v.str(body.explanation, 'explanation', { max: 5000 }),
-    image_url: v.url(body.image_url || body.imageUrl, 'image_url'),
-    sort_order: v.int(body.sort_order, 'sort_order', { min: 0, max: 100000 }),
-  };
-  if (q.correct_option === 'E' && !q.option_e) throw v.bad('option_e wajib diisi bila correct_option = E');
-  return q;
-}
+// Body soal diterima dua bentuk (web & backend) dan dua jenis (pilihan ganda & isian singkat).
+// Aturannya ada di src/utils/questionInput.js, dipakai bersama oleh admin dan mentor.
+const parseQuestionBody = parseQuestionBodyShared;
 
 // GET /api/admin/questions?status=&subject=&tryout_id=&author_id=&cari=&halaman=&per_halaman=
 const listQuestions = handler(async (req, res) => {
@@ -351,13 +327,16 @@ const getQuestion = handler(async (req, res) => {
   res.json({ success: true, message: 'Detail soal', data: toQuestionRow(q) });
 });
 
-// POST /api/admin/questions (status awal selalu 'draft')
+// POST /api/admin/questions
+// status awal 'draft'. Admin boleh langsung menerbitkan: kirim "status": "published" (atau "PUBLISHED").
 const createQuestion = handler(async (req, res) => {
   const q = parseQuestionBody(req.body);
+  const status = req.body.status === undefined || req.body.status === ''
+    ? 'draft' : normalizeStatus(req.body.status, ['draft', 'published']);
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }
-  const id = await model.createQuestion(q, req.user.id);
+  const id = await model.createQuestion(q, req.user.id, status);
   const row = await model.getQuestion(id);
   await logAdminAction(req, 'Buat soal bank soal', 'QUESTION', id, q.subject);
   res.status(201).json({ success: true, message: 'Soal dibuat', data: toQuestionRow(row) });
@@ -761,6 +740,7 @@ const createAuditLog = handler(async (req, res) => {
 });
 
 module.exports = {
+  toQuestionRow,
   listMentorStudents, assignStudent, unassignStudent,
   updateMentorPermissions, updateMentorStatus, deleteMentor, getMentorProfile, updateMentorProfile,
   getStudentDetail, createStudent, updateStudent, deleteStudent,

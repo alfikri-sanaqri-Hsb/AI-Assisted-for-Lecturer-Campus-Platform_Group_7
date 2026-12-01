@@ -6,17 +6,20 @@ const { detect, IMAGE_ONLY } = require('../utils/fileSignature');
 const PURPOSES = {
   profile: { roles: ['student', 'mentor', 'admin'], imageOnly: true },
   material: { roles: ['mentor', 'admin'], imageOnly: false },
-  question: { roles: ['mentor', 'admin'], imageOnly: false },
+  // gambar pendukung soal (mis. lambang matematika): hanya foto/gambar
+  question: { roles: ['mentor', 'admin'], imageOnly: true },
   tryout: { roles: ['mentor', 'admin'], imageOnly: false },
+  // foto bukti pengawasan tryout: siswa, hanya gambar (URL-nya dikirim ke /api/proctor/sessions/:id/events)
+  proctor: { roles: ['student'], imageOnly: true },
 };
 
-// POST /api/uploads?purpose=profile|material|question|tryout  (multipart, field "file")
+// POST /api/uploads?purpose=profile|material|question|tryout|proctor  (multipart, field "file")
 async function uploadFile(req, res, next) {
   try {
     const purpose = String(req.query.purpose || '');
     const rule = PURPOSES[purpose];
     if (!rule) {
-      return res.status(400).json({ success: false, message: 'purpose harus profile, material, question, atau tryout' });
+      return res.status(400).json({ success: false, message: 'purpose harus profile, material, question, tryout, atau proctor' });
     }
     if (!rule.roles.includes(req.user.role)) {
       return res.status(403).json({ success: false, message: 'Anda tidak punya akses untuk mengunggah file ini' });

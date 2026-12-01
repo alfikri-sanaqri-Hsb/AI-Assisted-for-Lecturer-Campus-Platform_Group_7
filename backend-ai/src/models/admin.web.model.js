@@ -3,7 +3,7 @@
 const pool = require('../config/database');
 const { searchClause } = require('../utils/listQuery');
 
-/* ================= PENUGASAN MENTOR -> SISWA ================= */
+/* ================= CEK KEBERADAAN ================= */
 
 async function mentorExists(id) {
   const [[row]] = await pool.query('SELECT id FROM mentors WHERE id = ?', [id]);
@@ -20,59 +20,6 @@ async function tryoutExists(id) {
   return !!row;
 }
 
-// Daftar siswa yang ditugaskan ke satu mentor (bentuk sama seperti daftar siswa admin)
-async function listStudentsByMentor(mentorId, f) {
-  const s = searchClause(f.cari, ['p.full_name', 'u.email', 'p.university']);
-  const where = ['ms.mentor_id = ?', ...s.where].join(' AND ');
-  const params = [mentorId, ...s.params];
-  const offset = (f.halaman - 1) * f.perHalaman;
-  const [rows] = await pool.query(
-    `SELECT u.id,
-            COALESCE(p.full_name, u.email) AS name,
-            u.email,
-            p.university AS school,
-            p.major AS target_major,
-            u.status,
-            u.is_premium,
-            u.created_at AS joined_at,
-            ms.assigned_at,
-            (SELECT COUNT(*) FROM tryout_attempts a WHERE a.user_id = u.id) AS tryout_count,
-            (SELECT ROUND(AVG(a.score), 2) FROM tryout_attempts a WHERE a.user_id = u.id) AS avg_score
-       FROM mentor_students ms
-       JOIN users u ON u.id = ms.student_id
-       LEFT JOIN user_profiles p ON p.user_id = u.id
-      WHERE ${where}
-      ORDER BY ${f.orderColumn} ${f.arah === 'asc' ? 'ASC' : 'DESC'}, u.id ASC
-      LIMIT ? OFFSET ?`,
-    [...params, f.perHalaman, offset]
-  );
-  const [[{ total }]] = await pool.query(
-    `SELECT COUNT(*) AS total
-       FROM mentor_students ms
-       JOIN users u ON u.id = ms.student_id
-       LEFT JOIN user_profiles p ON p.user_id = u.id
-      WHERE ${where}`,
-    params
-  );
-  return { rows, total: Number(total) };
-}
-
-async function assignStudent(mentorId, studentId) {
-  const [r] = await pool.query(
-    'INSERT INTO mentor_students (mentor_id, student_id) VALUES (?, ?)',
-    [mentorId, studentId]
-  );
-  return r.insertId;
-}
-
-async function unassignStudent(mentorId, studentId) {
-  const [r] = await pool.query(
-    'DELETE FROM mentor_students WHERE mentor_id = ? AND student_id = ?',
-    [mentorId, studentId]
-  );
-  return r.affectedRows;
-}
-
 /* ================= MENTOR: izin, status, rating, profil ================= */
 
 const MENTOR_FULL_SELECT = `
@@ -81,7 +28,7 @@ const MENTOR_FULL_SELECT = `
          m.availability_notes, m.created_at,
          u.email AS mentor_email,
          p.phone_number AS mentor_phone,
-         (SELECT COUNT(*) FROM mentor_students ms WHERE ms.mentor_id = m.id) AS assigned_students_count,
+         0 AS assigned_students_count,
          (SELECT COUNT(*) FROM materials mt WHERE mt.author_id = m.user_id) AS materials_count,
          (SELECT COUNT(*) FROM questions q WHERE q.author_id = m.user_id) AS questions_count,
          (SELECT COUNT(*) FROM tryouts t WHERE t.author_id = m.user_id) AS tryouts_count
@@ -167,7 +114,7 @@ async function deleteMentor(id) {
 const QUESTION_SORT = { terbaru: 'q.id', mapel: 'q.subject' };
 
 const QUESTION_SELECT = `
-  SELECT q.id, CONCAT('Q-', q.id) AS code, q.tryout_id, q.subject,
+  SELECT q.id, CONCAT('Q-', q.id) AS code, q.tryout_id, q.subject, q.question_type, q.short_answers,
          q.subject AS topic, q.subject AS subtest,
          q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e,
          q.correct_option,
@@ -206,14 +153,24 @@ async function getQuestion(id) {
   return rows[0] || null;
 }
 
-async function createQuestion(q, authorId) {
+// Nomor soal otomatis: bila sort_order kosong/0 dan soal masuk tryout, pakai nomor berikutnya di tryout itu.
+async function nextSortOrder(tryoutId) {
+  const [[row]] = await pool.query('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM questions WHERE tryout_id = ?', [tryoutId]);
+  return Number(row.next);
+}
+
+// status awal: 'draft' (bawaan) atau 'published' (admin yang langsung menerbitkan)
+async function createQuestion(q, authorId, status = 'draft') {
+  const sortOrder = q.sort_order || (q.tryout_id ? await nextSortOrder(q.tryout_id) : 0);
   const [r] = await pool.query(
     `INSERT INTO questions
-       (tryout_id, subject, question_text, option_a, option_b, option_c, option_d, option_e,
-        correct_option, difficulty, explanation, image_url, sort_order, status, author_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-    [q.tryout_id, q.subject, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-     q.option_e, q.correct_option, q.difficulty, q.explanation, q.image_url, q.sort_order, authorId || null]
+       (tryout_id, subject, question_type, question_text, option_a, option_b, option_c, option_d, option_e,
+        correct_option, short_answers, difficulty, explanation, image_url, sort_order, status, author_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
+     q.option_c, q.option_d, q.option_e, q.correct_option,
+     q.short_answers ? JSON.stringify(q.short_answers) : null,
+     q.difficulty, q.explanation, q.image_url, sortOrder, status, authorId || null]
   );
   return r.insertId;
 }
@@ -222,11 +179,14 @@ async function updateQuestion(id, q) {
   // tryout_id memakai COALESCE: alur lama (editor soal tryout) tidak mengirim tryout_id,
   // jadi jangan sampai update soal malah melepas soal dari tryout-nya.
   const [r] = await pool.query(
-    `UPDATE questions SET tryout_id = COALESCE(?, tryout_id), subject = ?, question_text = ?, option_a = ?, option_b = ?,
-            option_c = ?, option_d = ?, option_e = ?, correct_option = ?, difficulty = ?,
-            explanation = ?, image_url = ?, sort_order = ? WHERE id = ?`,
-    [q.tryout_id, q.subject, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-     q.option_e, q.correct_option, q.difficulty, q.explanation, q.image_url, q.sort_order, id]
+    `UPDATE questions SET tryout_id = COALESCE(?, tryout_id), subject = ?, question_type = ?, question_text = ?,
+            option_a = ?, option_b = ?, option_c = ?, option_d = ?, option_e = ?, correct_option = ?,
+            short_answers = ?, difficulty = ?, explanation = ?, image_url = ?,
+            sort_order = IF(? = 0, sort_order, ?) WHERE id = ?`,
+    [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
+     q.option_c, q.option_d, q.option_e, q.correct_option,
+     q.short_answers ? JSON.stringify(q.short_answers) : null,
+     q.difficulty, q.explanation, q.image_url, q.sort_order, q.sort_order, id]
   );
   return r.affectedRows;
 }
@@ -502,14 +462,10 @@ const STUDENT_DETAIL_SELECT = `
          u.created_at AS joined_at,
          (SELECT COUNT(*) FROM tryout_attempts a WHERE a.user_id = u.id) AS tryout_count,
          (SELECT ROUND(AVG(a.score), 2) FROM tryout_attempts a WHERE a.user_id = u.id) AS avg_score,
-         ms.mentor_id AS assigned_mentor_id,
-         mm.name AS assigned_mentor_name,
          NULL AS last_active,
          NULL AS notes
     FROM users u
-    LEFT JOIN user_profiles p ON p.user_id = u.id
-    LEFT JOIN mentor_students ms ON ms.student_id = u.id
-    LEFT JOIN mentors mm ON mm.id = ms.mentor_id`;
+    LEFT JOIN user_profiles p ON p.user_id = u.id`;
 
 async function getStudentDetail(id) {
   const [rows] = await pool.query(`${STUDENT_DETAIL_SELECT} WHERE u.id = ? AND u.role = 'student'`, [id]);
@@ -588,7 +544,6 @@ async function deleteStudent(id) {
 
 module.exports = {
   mentorExists, studentExists, tryoutExists,
-  listStudentsByMentor, assignStudent, unassignStudent,
   MENTOR_FULL_SELECT, parsePermissions, getMentorFull,
   setMentorPermissions, setMentorStatus, updateMentorProfile, updateMentorPhone, deleteMentor,
   QUESTION_SORT, listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
