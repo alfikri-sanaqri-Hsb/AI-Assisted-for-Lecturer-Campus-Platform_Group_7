@@ -11,6 +11,7 @@ async function findAllMaterials(userId, subject) {
 
   const [rows] = await pool.query(
     `SELECT m.id, m.subject, m.title, m.description, m.content_url, m.image_url,
+            (m.content IS NOT NULL AND m.content <> '') AS has_content,
             m.estimated_minutes, m.sort_order,
             (p.id IS NOT NULL) AS is_completed
      FROM materials m
@@ -25,7 +26,7 @@ async function findAllMaterials(userId, subject) {
 
 async function findMaterialById(userId, materialId) {
   const [rows] = await pool.query(
-    `SELECT m.id, m.subject, m.title, m.description, m.content_url, m.image_url,
+    `SELECT m.id, m.subject, m.title, m.description, m.content, m.content_url, m.image_url,
             m.estimated_minutes, m.sort_order,
             (p.id IS NOT NULL) AS is_completed
      FROM materials m
