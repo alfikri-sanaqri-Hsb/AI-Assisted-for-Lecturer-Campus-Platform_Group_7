@@ -4,6 +4,7 @@
  * (Catatan: fitur siswa binaan dihapus sesuai keputusan tim 28 November 2026.)
  */
 const model = require('../models/admin.content.model');
+const webModel = require('../models/admin.web.model');
 const pool = require('../config/database');
 const handler = require('../utils/handler');
 const v = require('../utils/validators');
@@ -13,6 +14,14 @@ const { STATUSES } = require('../utils/contentStatus');
 const { applyAction } = require('./admin.content.controller');
 
 const notFound = () => v.bad('Materi tidak ditemukan', 404);
+
+// Mentor harus punya profil aktif dan izin "canCreateMaterials" (diatur admin)
+async function requireMaterialPermission(userId, aksi) {
+  const m = await webModel.getMentorByUserId(userId);
+  if (!m) throw v.bad('Profil mentor tidak ditemukan untuk akun ini', 403);
+  if (!(m.is_active === 1 || m.is_active === true)) throw v.bad('Akun mentor sedang tidak aktif', 403);
+  if (!m.permissions.canCreateMaterials) throw v.bad(`Anda belum diberi izin ${aksi} materi. Hubungi admin.`, 403);
+}
 
 async function ownDraft(id, userId) {
   const m = await model.getMaterial(id);
@@ -47,11 +56,13 @@ const listOwn = handler(async (req, res) => {
 });
 
 const create = handler(async (req, res) => {
+  await requireMaterialPermission(req.user.id, 'membuat');
   const id = await model.createMaterial(parseMaterialBody(req.body), { status: 'draft', isPublished: 0, authorId: req.user.id });
   res.status(201).json({ success: true, message: 'Draft materi dibuat', data: { id, status: 'draft' } });
 });
 
 const update = handler(async (req, res) => {
+  await requireMaterialPermission(req.user.id, 'mengubah');
   const id = v.id(req.params.id);
   await ownDraft(id, req.user.id);
   await model.updateMaterial(id, parseMaterialBody(req.body), req.user.id);
@@ -59,11 +70,13 @@ const update = handler(async (req, res) => {
 });
 
 const submit = handler(async (req, res) => {
+  await requireMaterialPermission(req.user.id, 'mengajukan');
   const m = await applyAction(v.id(req.params.id), 'submit', undefined, req.user.id);
   res.json({ success: true, message: 'Materi diajukan untuk ditinjau admin', data: m });
 });
 
 const remove = handler(async (req, res) => {
+  await requireMaterialPermission(req.user.id, 'menghapus');
   const id = v.id(req.params.id);
   await ownDraft(id, req.user.id);
   await model.deleteMaterial(id, req.user.id);

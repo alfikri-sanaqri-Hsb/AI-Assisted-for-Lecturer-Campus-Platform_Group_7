@@ -94,37 +94,6 @@ function ratingValue(value) {
   return Math.round(n * 100) / 100;
 }
 
-/* ================= 1. PENUGASAN MENTOR -> SISWA ================= */
-
-// GET /api/admin/mentors/:id/students?halaman=&per_halaman=&cari=
-const listMentorStudents = handler(async (req, res) => {
-  const mentorId = v.id(req.params.id, 'mentor_id');
-  if (!(await model.mentorExists(mentorId))) throw notFound('Mentor');
-  const f = parseListQuery(req.query, { terbaru: 'u.id', nama: 'name' });
-  const { rows, total } = await model.listStudentsByMentor(mentorId, f);
-  res.json({ success: true, message: 'Daftar siswa binaan', data: rows, meta: buildMeta(f, total) });
-});
-
-// POST /api/admin/mentors/:id/students   body: { "student_id": 3 }
-const assignStudent = handler(async (req, res) => {
-  const mentorId = v.id(req.params.id, 'mentor_id');
-  const studentId = v.int(req.body.student_id, 'student_id', { min: 1, required: true });
-  if (!(await model.mentorExists(mentorId))) throw notFound('Mentor');
-  if (!(await model.studentExists(studentId))) throw v.bad('student_id harus akun siswa yang ada');
-  const id = await model.assignStudent(mentorId, studentId);
-  await logAdminAction(req, 'Tugaskan siswa ke mentor', 'MENTOR', mentorId, null, `student_id=${studentId}`);
-  res.status(201).json({ success: true, message: 'Siswa ditugaskan ke mentor', data: { id, mentor_id: mentorId, student_id: studentId } });
-});
-
-// DELETE /api/admin/mentors/:id/students/:studentId
-const unassignStudent = handler(async (req, res) => {
-  const mentorId = v.id(req.params.id, 'mentor_id');
-  const studentId = v.id(req.params.studentId, 'student_id');
-  if (!(await model.unassignStudent(mentorId, studentId))) throw notFound('Penugasan');
-  await logAdminAction(req, 'Lepas siswa dari mentor', 'MENTOR', mentorId, null, `student_id=${studentId}`);
-  res.json({ success: true, message: 'Siswa dilepas dari mentor', data: { mentor_id: mentorId, student_id: studentId } });
-});
-
 /* ================= 2. MENTOR: izin, status, rating, profil ================= */
 
 // PATCH /api/admin/mentors/:id/permissions
@@ -189,30 +158,6 @@ const getMentorProfile = handler(async (req, res) => {
   res.json({
     success: true, message: 'Profil mentor', data: toMentorProfile(m),
   });
-});
-
-// PUT /api/admin/mentors/:id/profile
-// body: { name?, title?, subject?, bio?, availability_notes?, phone?, rating? }
-// title -> major, subject -> subjects (kolom yang memang ada di tabel mentors).
-const updateMentorProfile = handler(async (req, res) => {
-  const id = v.id(req.params.id);
-  const m = await model.getMentorFull(id);
-  if (!m) throw notFound('Mentor');
-  const d = {
-    name: req.body.name !== undefined ? v.str(req.body.name, 'name', { max: 100 }) : undefined,
-    major: req.body.title !== undefined ? v.str(req.body.title, 'title', { max: 100 }) : undefined,
-    subjects: req.body.subject !== undefined ? v.str(req.body.subject, 'subject', { max: 255 }) : undefined,
-    bio: req.body.bio !== undefined ? v.str(req.body.bio, 'bio', { max: 5000 }) : undefined,
-    availability_notes: req.body.availability_notes !== undefined
-      ? v.str(req.body.availability_notes, 'availability_notes', { max: 5000 }) : undefined,
-    rating: ratingValue(req.body.rating),
-  };
-  await model.updateMentorProfile(id, d);
-  if (req.body.phone !== undefined) {
-    await model.updateMentorPhone(m.user_id, v.str(req.body.phone, 'phone', { max: 20 }));
-  }
-  const updated = await model.getMentorFull(id);
-  res.json({ success: true, message: 'Profil mentor diperbarui', data: toMentorProfile(updated) });
 });
 
 function toMentorProfile(m) {
@@ -745,8 +690,7 @@ const createAuditLog = handler(async (req, res) => {
 
 module.exports = {
   toQuestionRow,
-  listMentorStudents, assignStudent, unassignStudent,
-  updateMentorPermissions, updateMentorStatus, deleteMentor, getMentorProfile, updateMentorProfile,
+  updateMentorPermissions, updateMentorStatus, deleteMentor, getMentorProfile,
   getStudentDetail, createStudent, updateStudent, deleteStudent,
   listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
   getTryoutDetail, setTryoutStatus, requestWithdrawal,

@@ -68,7 +68,7 @@ router.patch('/mentors/:id/permissions', web.updateMentorPermissions);
 router.patch('/mentors/:id/status', web.updateMentorStatus);
 router.delete('/mentors/:id', web.deleteMentor);
 router.get('/mentors/:id/profile', web.getMentorProfile);
-router.put('/mentors/:id/profile', web.updateMentorProfile);
+
 
 // ---------- fix8: siswa (lengkapi adapter) ----------
 router.get('/students/:id', web.getStudentDetail);
