@@ -30,11 +30,11 @@ const listMaterials = handler(async (req, res) => {
   res.json({ success: true, message: 'Daftar materi', data: rows, meta: buildMeta(f, total) });
 });
 
-// GET /api/admin/content-review  (default: yang menunggu peninjauan)
+// GET /api/admin/content-review  (default: pengajuan dari mentor yang menunggu peninjauan)
 const listContentReview = handler(async (req, res) => {
   const f = parseListQuery(req.query, model.MATERIAL_SORT, { urut: 'diperbarui', arah: 'asc' });
   const status = v.oneOf(req.query.status, 'status', STATUSES) || 'pending_review';
-  const { rows, total } = await model.listMaterials(f, { status });
+  const { rows, total } = await model.listMaterials(f, { status, mentorOnly: true });
   res.json({ success: true, message: 'Antrean peninjauan konten', data: rows, meta: buildMeta(f, total) });
 });
 

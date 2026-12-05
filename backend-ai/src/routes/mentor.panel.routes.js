@@ -3,6 +3,7 @@ const authMiddleware = require('../middleware/auth.middleware');
 const requireRole = require('../middleware/role.middleware');
 const panel = require('../controllers/mentor.panel.controller');
 const questions = require('../controllers/mentor.question.controller');
+const extra = require('../controllers/mentor.panel.extra.controller');
 
 const router = express.Router();
 
@@ -24,5 +25,16 @@ router.put('/questions/:id', questions.update);
 router.delete('/questions/:id', questions.remove);
 router.post('/questions/:id/submit', questions.submit);
 router.post('/questions/:id/publish', questions.publish);
+
+// Paket tryout, jadwal (read-only), dan profil mentor sendiri
+router.get('/tryouts', extra.listTryouts);
+router.get('/tryouts/:id', extra.getTryout);
+router.post('/tryouts', extra.createTryout);
+router.put('/tryouts/:id', extra.updateTryout);
+router.post('/tryouts/:id/submit', extra.submitTryout);
+router.delete('/tryouts/:id', extra.deleteTryout);
+router.get('/schedules', extra.listSchedules);
+router.get('/profile', extra.getProfile);
+router.put('/profile', extra.updateProfile);
 
 module.exports = router;

@@ -315,7 +315,17 @@ const SCHEDULE_SELECT = `
     FROM schedules s
     LEFT JOIN mentors m ON m.id = s.mentor_id`;
 
+async function syncExpiredSchedules() {
+  await pool.query(
+    `UPDATE schedules
+        SET status = 'Selesai'
+      WHERE status IN ('Terjadwal', 'Berlangsung')
+        AND COALESCE(ends_at, DATE_ADD(starts_at, INTERVAL 60 MINUTE)) < NOW()`
+  );
+}
+
 async function listSchedules(f, filter = {}) {
+  await syncExpiredSchedules();
   const s = searchClause(f.cari, ['s.title']);
   const where = [...s.where];
   const params = [...s.params];
@@ -451,12 +461,18 @@ const STUDENT_DETAIL_SELECT = `
          p.phone_number AS phone,
          '' AS grade,
          p.university AS school,
-         (SELECT CONCAT(pp.program_name, ' - ', pp.university)
-            FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
-           WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1) AS target_major,
-         (SELECT pp.university
-            FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
-           WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1) AS target_campus,
+         COALESCE(
+           (SELECT CONCAT(pp.program_name, ' - ', pp.university)
+              FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
+             WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1),
+           p.major
+         ) AS target_major,
+         COALESCE(
+           (SELECT pp.university
+              FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
+             WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1),
+           p.university
+         ) AS target_campus,
          u.status,
          u.is_premium,
          u.created_at AS joined_at,
@@ -542,15 +558,61 @@ async function deleteStudent(id) {
   return r.affectedRows;
 }
 
+async function setStudentTargetProgram(userId, programId) {
+  const [[prog]] = await pool.query('SELECT id, university, program_name FROM ptn_programs WHERE id = ?', [programId]);
+  if (!prog) return null;
+  await pool.query('INSERT IGNORE INTO user_targets (user_id, program_id) VALUES (?, ?)', [userId, programId]);
+  await pool.query(
+    'UPDATE user_profiles SET university = COALESCE(university, ?), major = COALESCE(major, ?) WHERE user_id = ?',
+    [prog.university, prog.program_name, userId]
+  );
+  return prog;
+}
+
+async function getMentorByUserId(userId) {
+  const [rows] = await pool.query(`${MENTOR_FULL_SELECT} WHERE m.user_id = ?`, [userId]);
+  if (!rows[0]) return null;
+  rows[0].permissions = parsePermissions(rows[0].permissions);
+  return rows[0];
+}
+
+async function listTryoutsByAuthor(authorId) {
+  const [rows] = await pool.query(`${TRYOUT_DETAIL_SELECT} WHERE t.author_id = ? ORDER BY t.id DESC`, [authorId]);
+  return rows;
+}
+
+async function createMentorTryout({ title, description, duration_minutes }, authorId) {
+  const [r] = await pool.query(
+    `INSERT INTO tryouts (title, description, duration_minutes, is_published, status, author_id)
+     VALUES (?, ?, ?, 0, 'draft', ?)`,
+    [title, description || null, duration_minutes || 0, authorId]
+  );
+  return r.insertId;
+}
+
+async function updateMentorTryout(id, { title, description, duration_minutes }) {
+  const [r] = await pool.query(
+    'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ? WHERE id = ?',
+    [title, description || null, duration_minutes || 0, id]
+  );
+  return r.affectedRows;
+}
+
+async function deleteMentorTryout(id) {
+  const [r] = await pool.query('DELETE FROM tryouts WHERE id = ?', [id]);
+  return r.affectedRows;
+}
+
 module.exports = {
   mentorExists, studentExists, tryoutExists,
-  MENTOR_FULL_SELECT, parsePermissions, getMentorFull,
+  MENTOR_FULL_SELECT, parsePermissions, getMentorFull, getMentorByUserId,
   setMentorPermissions, setMentorStatus, updateMentorProfile, updateMentorPhone, deleteMentor,
   QUESTION_SORT, listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
   getTryoutDetail, setTryoutStatus, requestWithdrawal,
+  listTryoutsByAuthor, createMentorTryout, updateMentorTryout, deleteMentorTryout,
   listSubtests, getSubtest, createSubtest, updateSubtest, deleteSubtest,
-  SCHEDULE_SORT, listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule, findConflicts,
+  SCHEDULE_SORT, listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule, findConflicts, syncExpiredSchedules,
   getAllSettings, setSettings,
   AUDIT_SORT, listAuditLogs, createAuditLog, getAuditLog,
-  getStudentDetail, findStudentByEmail, createStudent, updateStudent, deleteStudent,
+  getStudentDetail, findStudentByEmail, createStudent, updateStudent, deleteStudent, setStudentTargetProgram,
 };

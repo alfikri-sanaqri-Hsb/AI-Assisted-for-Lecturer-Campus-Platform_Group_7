@@ -29,8 +29,13 @@ const summary = handler(async (req, res) => {
        FROM questions WHERE author_id = ?`,
     [req.user.id]
   );
+  const [[{ ownTryouts }]] = await pool.query(
+    'SELECT COUNT(*) AS ownTryouts FROM tryouts WHERE author_id = ?',
+    [req.user.id]
+  );
   data.own_questions = Number(ownQuestions || 0);
   data.questions_rejected = Number(questionsRejected || 0);
+  data.own_tryouts = Number(ownTryouts || 0);
   res.json({ success: true, message: 'Ringkasan mentor saya', data });
 });
 

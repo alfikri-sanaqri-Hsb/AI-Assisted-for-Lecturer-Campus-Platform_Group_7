@@ -258,6 +258,10 @@ const createStudent = handler(async (req, res) => {
     major: v.str(req.body.major, 'major', { max: 100 }),
     phoneNumber: v.str(req.body.phone_number, 'phone_number', { max: 20 }),
   });
+  if (req.body.target_program_id !== undefined && req.body.target_program_id !== null && req.body.target_program_id !== '') {
+    const programId = v.int(req.body.target_program_id, 'target_program_id', { min: 1 });
+    await model.setStudentTargetProgram(id, programId);
+  }
   const s = await model.getStudentDetail(id);
   await logAdminAction(req, 'Buat akun siswa', 'STUDENT', id, fullName);
   const data = { ...s };

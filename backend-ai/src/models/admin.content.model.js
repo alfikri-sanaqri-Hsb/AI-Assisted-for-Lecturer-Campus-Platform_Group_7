@@ -17,7 +17,7 @@ const MATERIAL_SELECT = `
     LEFT JOIN users u ON u.id = m.author_id
     LEFT JOIN user_profiles p ON p.user_id = u.id`;
 
-// filter: { status, subject, authorId }
+// filter: { status, subject, authorId, mentorOnly }
 async function listMaterials(f, filter = {}) {
   const s = searchClause(f.cari, ['m.title', 'm.subject']);
   const where = [...s.where];
@@ -25,6 +25,7 @@ async function listMaterials(f, filter = {}) {
   if (filter.status) { where.push('m.status = ?'); params.push(filter.status); }
   if (filter.subject) { where.push('m.subject = ?'); params.push(filter.subject); }
   if (filter.authorId) { where.push('m.author_id = ?'); params.push(filter.authorId); }
+  if (filter.mentorOnly) { where.push("u.role = 'mentor'"); }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const offset = (f.halaman - 1) * f.perHalaman;
 
@@ -34,7 +35,10 @@ async function listMaterials(f, filter = {}) {
       LIMIT ? OFFSET ?`,
     [...params, f.perHalaman, offset]
   );
-  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM materials m ${whereSql}`, params);
+  const [[{ total }]] = await pool.query(
+    `SELECT COUNT(*) AS total FROM materials m LEFT JOIN users u ON u.id = m.author_id ${whereSql}`,
+    params
+  );
   return { rows, total: Number(total) };
 }
 

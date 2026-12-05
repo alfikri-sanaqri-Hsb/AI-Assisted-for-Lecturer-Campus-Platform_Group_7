@@ -5,6 +5,7 @@ const handler = require('../utils/handler');
 const v = require('../utils/validators');
 const { parseListQuery, buildMeta } = require('../utils/listQuery');
 const { parseMentorBody, parseSessionBody } = require('../utils/contentInput');
+const { hashPassword } = require('../utils/password');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -24,9 +25,27 @@ const getMentor = handler(async (req, res) => {
 
 const createMentor = handler(async (req, res) => {
   const d = parseMentorBody(req.body);
+  const rawEmail = req.body.email !== undefined && req.body.email !== null ? String(req.body.email).trim().toLowerCase() : '';
+  if (rawEmail && d.user_id === null) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) throw v.bad('Format email tidak valid');
+    if (await mentorModel.findUserByEmail(rawEmail)) throw v.bad('Email sudah terdaftar', 409);
+    const rawPass = req.body.password !== undefined && req.body.password !== '' ? String(req.body.password) : 'Mentor123';
+    if (rawPass.length < 8) throw v.bad('password minimal 8 karakter');
+    const passwordHash = await hashPassword(rawPass);
+    const phone = v.str(req.body.phone || req.body.phone_number, 'phone', { max: 20 });
+    const created = await mentorModel.createMentorWithAccount({
+      mentorData: d,
+      email: rawEmail,
+      passwordHash,
+      phone,
+    });
+    const data = { id: created.id, user_id: created.user_id, email: rawEmail };
+    if (req.body.password === undefined || req.body.password === '') data.temp_password = 'Mentor123';
+    return res.status(201).json({ success: true, message: 'Akun mentor dibuat', data });
+  }
   await checkAccount(d);
   const id = await mentorModel.createMentor(d);
-  res.status(201).json({ success: true, message: 'Mentor dibuat', data: { id } });
+  return res.status(201).json({ success: true, message: 'Mentor dibuat', data: { id } });
 });
 
 const updateMentor = handler(async (req, res) => {
