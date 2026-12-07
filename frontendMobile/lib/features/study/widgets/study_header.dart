@@ -16,8 +16,8 @@ class StudyHeader extends StatelessWidget {
     return AppGreetingHeader(
       name: user.displayName,
       subtitle: user.displayUniversity,
-      points: '9.230',
-      streak: 12,
+      points: user.totalPoints.toString(),
+      streak: user.streakDays,
       avatar: user.avatarBytes != null
           ? MemoryImage(user.avatarBytes!)
           : AssetImage(ProfileContentService.user.avatarAsset!),

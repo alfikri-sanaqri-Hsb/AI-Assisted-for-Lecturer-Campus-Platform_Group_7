@@ -109,37 +109,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         _buildToggleHeader(context),
                         const SizedBox(height: 24),
 
-                        TextField(
+                        _buildInputField(
+                          hintText: 'Alamat Email Aktif',
+                          icon: Icons.mail_outline,
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            hintText: 'Email',
-                            prefixIcon: const Icon(Icons.mail_outline),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
                         ),
                         const SizedBox(height: 12),
-                        TextField(
+                        _buildInputField(
+                          hintText: 'Masukkan Kata Sandi',
+                          icon: Icons.lock_outline,
                           controller: _passwordController,
-                          obscureText: true,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _loading ? null : _login(),
-                          decoration: InputDecoration(
-                            hintText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
+                          isObscure: true,
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 10),
@@ -231,6 +212,42 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputField({
+    required String hintText,
+    required IconData icon,
+    required TextEditingController controller,
+    bool isObscure = false,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return SizedBox(
+      height: 48,
+      child: TextField(
+        controller: controller,
+        obscureText: isObscure,
+        keyboardType: keyboardType,
+        textInputAction: isObscure ? TextInputAction.done : TextInputAction.next,
+        onSubmitted: isObscure ? (_) => _loading ? null : _login() : null,
+        style: const TextStyle(fontSize: 13, color: Colors.black87),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+          prefixIcon: Icon(icon, color: Colors.grey.shade600, size: 20),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          filled: true,
+          fillColor: const Color(0xFFE5EBF2),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade400),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF1E78E6), width: 1.5),
           ),
         ),
       ),

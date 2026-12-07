@@ -10,6 +10,7 @@ class AppGreetingHeader extends StatelessWidget {
     this.avatar,
     this.onAvatarTap,
     this.onUpgradeTap,
+    this.onSettingsTap,
   });
 
   final String name;
@@ -19,6 +20,7 @@ class AppGreetingHeader extends StatelessWidget {
   final ImageProvider? avatar; // kosong = ikon orang (seperti Home)
   final VoidCallback? onAvatarTap;
   final VoidCallback? onUpgradeTap;
+  final VoidCallback? onSettingsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +147,14 @@ class AppGreetingHeader extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            GestureDetector(
+              onTap: onSettingsTap,
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.settings_outlined, color: Colors.white, size: 20),
               ),
             ),
           ],

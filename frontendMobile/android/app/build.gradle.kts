@@ -38,6 +38,11 @@ android {
     }
 }
 
+dependencies {
+    // Required by the CameraX plugin with the current AndroidX Camera artifacts.
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

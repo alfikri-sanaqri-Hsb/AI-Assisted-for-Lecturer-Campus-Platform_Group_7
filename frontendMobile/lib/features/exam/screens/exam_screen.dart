@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:camera/camera.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_action_button.dart';
@@ -28,18 +29,40 @@ class _ExamScreenState extends State<ExamScreen> {
   late final ExamProvider _exam = ExamProvider(widget.session);
   bool _navigated = false;
   bool _savingResult = false;
+  CameraController? _cameraController;
+  String? _cameraError;
 
   @override
   void initState() {
     super.initState();
     _exam.addListener(_onChange);
+    if (widget.session.mode == ExamMode.tryout) _initializeCamera();
   }
 
   @override
   void dispose() {
     _exam.removeListener(_onChange);
     _exam.dispose();
+    _cameraController?.dispose();
     super.dispose();
+  }
+
+  Future<void> _initializeCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) throw Exception('Kamera tidak ditemukan di perangkat.');
+      final front = cameras.where((camera) => camera.lensDirection == CameraLensDirection.front);
+      final selected = front.isNotEmpty ? front.first : cameras.first;
+      final controller = CameraController(selected, ResolutionPreset.medium, enableAudio: false);
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _cameraController = controller);
+    } catch (error) {
+      if (mounted) setState(() => _cameraError = error.toString());
+    }
   }
 
   void _onChange() {
@@ -210,6 +233,7 @@ class _ExamScreenState extends State<ExamScreen> {
               ],
             ),
             children: [
+              if (widget.session.mode == ExamMode.tryout) _cameraPanel(),
               SubtestStatusCard(
                 subtestIndex: _exam.subtestIndex,
                 subtestCount: widget.session.subtests.length,
@@ -232,6 +256,51 @@ class _ExamScreenState extends State<ExamScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _cameraPanel() {
+    final controller = _cameraController;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F5FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFB9E3FA)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 92,
+            height: 72,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: controller != null && controller.value.isInitialized
+                  ? CameraPreview(controller)
+                  : Container(
+                      color: const Color(0xFFD5EAF7),
+                      alignment: Alignment.center,
+                      child: _cameraError == null
+                          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.videocam_off_outlined, color: Color(0xFF0A6FAF)),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pengawasan kamera aktif', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0A6FAF))),
+                SizedBox(height: 4),
+                Text('Pastikan wajah terlihat jelas dan kerjakan tryout dengan jujur.'),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -6,6 +6,7 @@ import '../../../core/widgets/app_greeting_header.dart';
 import '../../profile/providers/current_user_provider.dart';
 import '../../profile/services/profile_content_service.dart';
 import '../../profile/widgets/profile_popup.dart';
+import '../../profile/screens/settings_screen.dart';
 
 /// Header Home. Tampilannya dipakai bersama halaman lain lewat
 /// AppGreetingHeader; ketuk avatar membuka popup profil.
@@ -25,6 +26,9 @@ class GreetingHeader extends StatelessWidget {
           : AssetImage(ProfileContentService.user.avatarAsset!),
       onAvatarTap: () => showProfilePopup(context),
       onUpgradeTap: () => AppNav.membership(context),
+      onSettingsTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SettingsScreen()),
+      ),
     );
   }
 }

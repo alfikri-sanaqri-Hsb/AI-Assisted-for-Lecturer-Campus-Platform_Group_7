@@ -16,6 +16,7 @@ import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'help_feedback_screen.dart';
 import 'notification_settings_screen.dart';
+import 'settings_screen.dart';
 import 'study_program_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -32,11 +33,11 @@ class ProfileScreen extends StatelessWidget {
     final user = ProfileUser(
       name: account.displayName,
       university: account.displayUniversity,
-      points: baseUser.points,
-      streak: baseUser.streak,
-      level: baseUser.level,
-      xp: baseUser.xp,
-      xpTarget: baseUser.xpTarget,
+      points: account.totalPoints.toString(),
+      streak: account.streakDays,
+      level: account.level,
+      xp: account.xp,
+      xpTarget: account.xpTarget,
       avatarAsset: baseUser.avatarAsset,
       avatarBytes: account.avatarBytes,
       isPremium: account.isPremium,
@@ -94,7 +95,7 @@ class ProfileScreen extends StatelessWidget {
                           TextButton.icon(
                             onPressed: () => _open(
                               context,
-                              const NotificationSettingsScreen(),
+                              const SettingsScreen(),
                             ),
                             icon: const Icon(
                               Icons.settings,

@@ -22,8 +22,6 @@ enum FeaturePageKind {
   tryoutReview,
 }
 
-/// Lightweight, interactive pages for features that previously had no destination.
-/// Content is local demo data until the corresponding API is available.
 class FeaturePagesScreen extends StatefulWidget {
   const FeaturePagesScreen({
     super.key,

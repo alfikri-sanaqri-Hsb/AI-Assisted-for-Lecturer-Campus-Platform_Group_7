@@ -1,8 +1,5 @@
 import '../models/exam_models.dart';
 
-/// Sumber soal tryout dan latihan (data tiruan).
-/// Soal pertama adalah contoh dari Figma; sisanya dibuat otomatis sebagai
-/// pengisi. Ganti dengan data dari API soal nanti.
 abstract final class ExamContentService {
   static const _letters = ['A', 'B', 'C', 'D', 'E'];
 

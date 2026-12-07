@@ -49,3 +49,9 @@ app.*.map.json
 
 android/.gradle/
 android/local.properties
+
+# Local IDE/build output
+.vscode/
+android/build/
+package-lock.json
+

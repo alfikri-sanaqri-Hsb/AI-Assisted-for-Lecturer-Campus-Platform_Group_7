@@ -23,7 +23,7 @@ class ProfileUser {
   final int xpTarget;
   final String? avatarAsset;
   final Uint8List? avatarBytes;
-  final bool isPremium; // sudah berlangganan?
+  final bool isPremium;
 }
 
 enum StreakDayStatus { done, missed, upcoming }
@@ -31,7 +31,7 @@ enum StreakDayStatus { done, missed, upcoming }
 class StreakDay {
   const StreakDay({required this.label, required this.status});
 
-  final String label; // "Sen"
+  final String label;
   final StreakDayStatus status;
 }
 
@@ -57,7 +57,7 @@ class SubtestProgress {
   const SubtestProgress({required this.name, required this.percent});
 
   final String name;
-  final int percent; // 0 - 100
+  final int percent;
 }
 
 class StudyModule {

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +21,7 @@ abstract final class ApiClient {
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'sahabat_access_token';
   static final http.Client _http = http.Client();
+  static const _requestTimeout = Duration(seconds: 15);
 
   static Future<String?> readToken() => _storage.read(key: _tokenKey);
 
@@ -75,27 +78,35 @@ abstract final class ApiClient {
     try {
       switch (method) {
         case 'GET':
-          response = await _http.get(uri, headers: headers);
+          response = await _http.get(uri, headers: headers).timeout(_requestTimeout);
         case 'POST':
           response = await _http.post(
             uri,
             headers: headers,
             body: body == null ? null : jsonEncode(body),
-          );
+          ).timeout(_requestTimeout);
         case 'PUT':
           response = await _http.put(
             uri,
             headers: headers,
             body: body == null ? null : jsonEncode(body),
-          );
+          ).timeout(_requestTimeout);
         case 'DELETE':
-          response = await _http.delete(uri, headers: headers);
+          response = await _http.delete(uri, headers: headers).timeout(_requestTimeout);
         default:
           throw ArgumentError.value(method, 'method');
       }
-    } on http.ClientException {
+    } on http.ClientException catch (error) {
       throw ApiException(
-        'Tidak dapat menghubungi backend di ${ApiConfig.baseUrl}. Pastikan server aktif dan alamat API benar.',
+        'Tidak dapat menghubungi backend di ${ApiConfig.baseUrl}. Pastikan server aktif dan alamat API benar. (${error.message})',
+      );
+    } on TimeoutException {
+      throw ApiException(
+        'Backend tidak merespons dalam 15 detik. Pastikan backend dan database aktif.',
+      );
+    } on SocketException {
+      throw ApiException(
+        'Koneksi ke backend gagal. Untuk HP fisik, gunakan IP laptop dengan --dart-define=API_BASE_URL=http://IP-LAPTOP:5000/api.',
       );
     }
 

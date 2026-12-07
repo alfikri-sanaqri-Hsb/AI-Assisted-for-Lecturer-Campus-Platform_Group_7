@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../app/app_nav.dart';
 import '../../../core/network/api_client.dart';
 import '../../home/widgets/greeting_header.dart';
 
@@ -12,7 +11,7 @@ class MentorScreen extends StatefulWidget {
 }
 
 class _MentorScreenState extends State<MentorScreen> {
-  List<Map<String, dynamic>> _mentors = [];
+  final _searchController = TextEditingController();
   Map<String, dynamic>? _nextSession;
   bool _loading = true;
   String? _error;
@@ -27,20 +26,18 @@ class _MentorScreenState extends State<MentorScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     try {
-      final results = await Future.wait([
-        ApiClient.getData('/mentors'),
-        ApiClient.getData('/mentors/sessions/next'),
-      ]);
-      final list = results.first is List
-          ? (results.first as List).whereType<Map>().map(_map).toList()
-          : <Map<String, dynamic>>[];
-      if (mounted)
-        setState(() {
-          _mentors = list;
-          _nextSession = results.last == null ? null : _map(results.last);
-        });
+      final result = await ApiClient.getData('/mentors/sessions/next');
+      if (mounted) {
+        setState(() => _nextSession = result == null ? null : _map(result));
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -103,113 +100,7 @@ class _MentorScreenState extends State<MentorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Mentor pilihan',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    if (_loading)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_error != null)
-                  Text('Data mentor belum dapat dimuat: $_error'),
-                if (!_loading && _mentors.isEmpty && _error == null)
-                  const Text('Belum ada profil mentor aktif.'),
-                if (_mentors.isNotEmpty)
-                  SizedBox(
-                    height: 220,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _mentors.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final mentor = _mentors[index];
-                        final id = (mentor['id'] as num?)?.toInt();
-                        final subjects = mentor['subjects'] is List
-                            ? (mentor['subjects'] as List).join(', ')
-                            : '';
-                        return SizedBox(
-                          width: 165,
-                          child: Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 30,
-                                    backgroundImage:
-                                        mentor['photo_url'] is String &&
-                                            '${mentor['photo_url']}'.startsWith(
-                                              'http',
-                                            )
-                                        ? NetworkImage('${mentor['photo_url']}')
-                                        : null,
-                                    child: mentor['photo_url'] == null
-                                        ? const Icon(Icons.person, size: 30)
-                                        : null,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    '${mentor['name'] ?? 'Mentor'}',
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${mentor['university'] ?? ''}',
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Expanded(
-                                    child: Text(
-                                      subjects,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: OutlinedButton(
-                                      onPressed: id == null
-                                          ? null
-                                          : () => AppNav.mentorProfile(
-                                              context,
-                                              name:
-                                                  '${mentor['name'] ?? 'Mentor'}',
-                                              specialty: subjects,
-                                              backendMentorId: id,
-                                            ),
-                                      child: const Text('Lihat profil'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                _subscriptionInfoCard(),
                 const SizedBox(height: 24),
                 const Text(
                   'Sesi terdekat',
@@ -267,6 +158,31 @@ class _MentorScreenState extends State<MentorScreen> {
       ),
     );
   }
+
+  Widget _subscriptionInfoCard() => Card(
+    color: const Color(0xFFE8F5FF),
+    elevation: 0,
+    child: const Padding(
+      padding: EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.auto_awesome, color: Color(0xFF0A6FAF)),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Mentor untukmu akan dipilihkan', style: TextStyle(fontWeight: FontWeight.bold)),
+                SizedBox(height: 5),
+                Text('Setelah berlangganan, tim kami akan mencocokkanmu dengan mentor yang sesuai kebutuhan belajar.'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   void _copy(String value) {
     Clipboard.setData(ClipboardData(text: value));

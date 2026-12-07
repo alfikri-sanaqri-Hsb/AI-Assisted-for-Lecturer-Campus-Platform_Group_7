@@ -19,6 +19,11 @@ class CurrentUserProvider extends ChangeNotifier {
   int totalPoints = 0;
   int streakDays = 0;
 
+  // XP akun mengikuti total poin dari backend. Satu level membutuhkan 1.000 XP.
+  int get level => totalPoints ~/ 1000 + 1;
+  int get xp => totalPoints % 1000;
+  int get xpTarget => 1000;
+
   String get displayName => fullName.trim().isEmpty ? 'Pengguna' : fullName;
   String get displayUniversity => university.trim().isEmpty
       ? 'Tambahkan universitas di Profil'

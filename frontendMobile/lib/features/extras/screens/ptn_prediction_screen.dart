@@ -5,10 +5,16 @@ import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_action_button.dart';
 
 class PtnPredictionScreen extends StatefulWidget {
-  const PtnPredictionScreen({super.key, this.tryoutScore, this.tryoutTitle});
+  const PtnPredictionScreen({
+    super.key,
+    this.tryoutScore,
+    this.tryoutTitle,
+    this.allowTargetEditing = true,
+  });
 
   final int? tryoutScore;
   final String? tryoutTitle;
+  final bool allowTargetEditing;
 
   @override
   State<PtnPredictionScreen> createState() => _PtnPredictionScreenState();
@@ -219,19 +225,20 @@ class _PtnPredictionScreenState extends State<PtnPredictionScreen> {
         ),
       _targetsCard(),
       if (_error != null) _messageCard(_error!, isError: true),
-      AppActionButton(
-        label: _generating ? 'Menganalisis...' : 'Buat Prediksi dengan AI',
-        onPressed: _loading || _generating ? null : _generateEstimate,
-        leading: _generating
-            ? const SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.auto_awesome_outlined, size: 18),
-      ),
+      if (widget.tryoutScore == null)
+        AppActionButton(
+          label: _generating ? 'Menganalisis...' : 'Buat Prediksi dengan AI',
+          onPressed: _loading || _generating ? null : _generateEstimate,
+          leading: _generating
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.auto_awesome_outlined, size: 18),
+        ),
       if (_estimate != null) _estimateCard(_estimate!),
       if (_loading) const Center(child: CircularProgressIndicator()),
     ],
@@ -256,7 +263,7 @@ class _PtnPredictionScreenState extends State<PtnPredictionScreen> {
             style: DS.body,
           ),
         for (final target in _targets) _targetTile(target, selected: true),
-        if (_targets.length < 3) ...[
+        if (widget.allowTargetEditing && _targets.length < 3) ...[
           TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
@@ -321,7 +328,8 @@ class _PtnPredictionScreenState extends State<PtnPredictionScreen> {
                 ],
               ),
             ),
-            IconButton(
+            if (widget.allowTargetEditing)
+              IconButton(
               tooltip: selected ? 'Hapus target' : 'Tambah target',
               onPressed: () =>
                   selected ? _removeTarget(item) : _addTarget(item),
@@ -329,7 +337,7 @@ class _PtnPredictionScreenState extends State<PtnPredictionScreen> {
                 selected ? Icons.close : Icons.add_circle_outline,
                 color: selected ? DS.textSecondary : DS.primary,
               ),
-            ),
+              ),
           ],
         ),
       );

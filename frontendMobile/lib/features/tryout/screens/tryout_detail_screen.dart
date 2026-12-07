@@ -296,6 +296,7 @@ class _TryoutDetailScreenState extends State<TryoutDetailScreen> {
       ),
       TextField(
         controller: _search,
+        onChanged: _searchPrograms,
         onSubmitted: _searchPrograms,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(

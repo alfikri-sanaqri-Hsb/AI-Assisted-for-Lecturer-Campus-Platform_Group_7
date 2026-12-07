@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/network/api_client.dart';
+import '../core/services/camera_permission_service.dart';
 import '../features/exam/screens/exam_screen.dart';
 import '../features/exam/services/exam_content_service.dart';
 import '../features/learning/models/learning_models.dart';
@@ -13,15 +14,11 @@ import '../features/extras/screens/feature_pages_screen.dart';
 import '../features/extras/screens/prediction_history_screen.dart';
 import '../features/mentor/screens/mentor_screen.dart';
 
-/// Navigasi terpusat untuk tombol-tombol di seluruh aplikasi.
-/// Semua tombol memanggil fungsi di sini, jadi tujuan cukup diubah sekali.
-/// (Nanti bisa dipindahkan ke app_router tanpa mengubah pemanggil.)
 abstract final class AppNav {
   static void _push(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
-  /// Halaman Materi (Materi Hari Ini + Bab Selanjutnya).
   static void materials(BuildContext context) =>
       _push(context, const MateriScreen());
 
@@ -30,7 +27,6 @@ abstract final class AppNav {
     required String subject,
   }) => _push(context, SubjectCurriculumScreen(subject: subject));
 
-  /// Cari Materi, opsional dengan kata kunci dan jenis awal (mis. latihan).
   static void searchMaterials(
     BuildContext context, {
     String query = '',
@@ -40,26 +36,26 @@ abstract final class AppNav {
     MateriSearchScreen(initialQuery: query, initialType: type),
   );
 
-  /// Daftar Tryout.
   static void tryouts(BuildContext context) =>
       _push(context, const TryoutScreen());
 
   static void mentor(BuildContext context) =>
       _push(context, const MentorScreen());
 
-  /// Mengerjakan tryout (semua subtes).
   static Future<void> startTryout(
     BuildContext context, {
     required String title,
     int? backendTryoutId,
     int? durationMinutes,
   }) async {
+    final cameraAllowed = await CameraPermissionService.requestForTryout(context);
+    if (!cameraAllowed || !context.mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Mulai tryout sekarang?'),
+        title: const Text('Siap melaksanakan tryout?'),
         content: Text(
-          'Timer akan langsung berjalan saat $title dimulai. Pastikan kamu sudah siap dan punya waktu untuk menyelesaikannya.',
+          'Timer akan langsung berjalan saat $title dimulai. Pastikan kamera aktif, wajah terlihat jelas, ruangan cukup terang, dan kamu siap mengerjakan dengan jujur sampai selesai.',
         ),
         actions: [
           TextButton(
@@ -110,7 +106,6 @@ abstract final class AppNav {
     }
   }
 
-  /// Latihan soal per topik.
   static Future<void> practice(
     BuildContext context, {
     required String topic,
@@ -156,7 +151,6 @@ abstract final class AppNav {
             .toList()
       : <Map<String, dynamic>>[];
 
-  /// Langganan Membership.
   static void membership(BuildContext context) =>
       _push(context, const MembershipScreen());
 
@@ -241,7 +235,6 @@ abstract final class AppNav {
     ),
   );
 
-  /// Untuk tombol yang halamannya belum dibuat.
   static void comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

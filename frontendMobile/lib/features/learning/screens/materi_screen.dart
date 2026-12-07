@@ -9,7 +9,6 @@ import '../../../core/widgets/app_section_card.dart';
 import '../models/learning_models.dart';
 import '../services/learning_content_service.dart';
 import '../widgets/chapter_tile.dart';
-import '../widgets/today_lesson_card.dart';
 import 'material_detail_screen.dart';
 
 class MateriScreen extends StatefulWidget {
@@ -25,6 +24,7 @@ class _MateriScreenState extends State<MateriScreen> {
   bool _showAllLessons = false;
   String _group = 'Semua';
   String? _loadError;
+  List<Map<String, dynamic>> _progressRows = [];
 
   static const _subjects = <_SubjectInfo>[
     _SubjectInfo('Penalaran Umum', 'TPS', Icons.psychology_alt_rounded),
@@ -63,6 +63,14 @@ class _MateriScreenState extends State<MateriScreen> {
       : <String, dynamic>{};
 
   Future<void> _load() async {
+    await Future.wait([
+      _loadMaterials(),
+      _loadProgress(),
+    ]);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadMaterials() async {
     try {
       final response = await ApiClient.getData('/materials');
       if (mounted && response is List) {
@@ -77,8 +85,18 @@ class _MateriScreenState extends State<MateriScreen> {
       }
     } catch (error) {
       if (mounted) setState(() => _loadError = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadProgress() async {
+    try {
+      final overview = _map(await ApiClient.getData('/progress/overview'));
+      if (mounted && overview['subjects'] is List) {
+        setState(() => _progressRows =
+            (overview['subjects'] as List).whereType<Map>().map(_map).toList());
+      }
+    } catch (_) {
+      // Catalog remains usable when progress is unavailable.
     }
   }
 
@@ -137,10 +155,7 @@ class _MateriScreenState extends State<MateriScreen> {
       children: [
         _catalogCard(),
         _backendMaterialsCard(),
-        TodayLessonCard(
-          lesson: LearningContentService.today,
-          onLessonTap: (title) => AppNav.searchMaterials(context, query: title),
-        ),
+        _latestProgressCard(),
         AppSectionCard(
           title: 'Bab Selanjutnya',
           children: [
@@ -172,48 +187,6 @@ class _MateriScreenState extends State<MateriScreen> {
         Row(
           children: [
             const Spacer(),
-            PopupMenuButton<String>(
-              initialValue: 'Belajar Mandiri',
-              onSelected: (value) {
-                if (value == 'Belajar dengan Mentor') {
-                  AppNav.mentor(context);
-                } else if (value == 'Latihan Soal') {
-                  AppNav.searchMaterials(context, type: LearningType.latihan);
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'Belajar Mandiri',
-                  child: Text('Belajar Mandiri'),
-                ),
-                PopupMenuItem(
-                  value: 'Belajar dengan Mentor',
-                  child: Text('Belajar dengan Mentor'),
-                ),
-                PopupMenuItem(
-                  value: 'Latihan Soal',
-                  child: Text('Latihan Soal'),
-                ),
-              ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: DS.primarySoft,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Belajar Mandiri', style: DS.label),
-                    SizedBox(width: 6),
-                    Icon(Icons.keyboard_arrow_down_rounded, color: DS.primary),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
         Row(
@@ -311,6 +284,68 @@ class _MateriScreenState extends State<MateriScreen> {
               ),
             ),
           ],
+        ),
+      ],
+    );
+  }
+
+  Widget _latestProgressCard() {
+    final rows = [
+      for (final subject in _subjects.take(7))
+        _progressRows.firstWhere(
+          (row) => row['subject']?.toString().toLowerCase() == subject.name.toLowerCase(),
+          orElse: () => {'subject': subject.name, 'progress_percent': 0},
+        ),
+      for (final row in _progressRows)
+        if (!_subjects.take(7).any((subject) => subject.name.toLowerCase() == row['subject']?.toString().toLowerCase()))
+          row,
+    ];
+    return AppSectionCard(
+      title: 'Progress Terkini',
+      children: [
+        if (rows.isNotEmpty)
+          const Text(
+            'Progress semua subtes berdasarkan aktivitasmu.',
+            style: DS.caption,
+          ),
+        if (_loading && rows.isEmpty) const LinearProgressIndicator(),
+        if (!_loading && rows.isEmpty)
+          const Text('Belum ada data progress subtes.', style: DS.body),
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const Divider(height: 20, color: DS.border),
+          _progressRow(row),
+        ],
+      ],
+    );
+  }
+
+  Widget _progressRow(Map<String, dynamic> row) {
+    final progress = ((row['progress_percent'] as num?) ?? 0).clamp(0, 100).toDouble();
+    final accuracy = (row['accuracy_percent'] as num?)?.toInt();
+    final name = row['subject']?.toString() ?? 'Subtes';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(name, style: DS.cardTitle)),
+            Text('${progress.round()}%', style: DS.label),
+          ],
+        ),
+        const SizedBox(height: 7),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: progress / 100,
+            minHeight: 8,
+            backgroundColor: DS.borderSoft,
+            color: DS.primary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          accuracy == null ? 'Belum ada soal dikerjakan' : 'Akurasi $accuracy%',
+          style: DS.caption,
         ),
       ],
     );
