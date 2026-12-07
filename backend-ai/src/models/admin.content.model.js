@@ -7,6 +7,7 @@ const VIDEO_SORT = { terbaru: 'id', judul: 'title', mapel: 'subject', urutan: 's
 
 const MATERIAL_SELECT = `
   SELECT m.id, m.subject, m.title, m.description, m.content_url, m.image_url,
+         (m.content IS NOT NULL AND m.content <> '') AS has_content,
          m.estimated_minutes, m.sort_order, m.status, m.is_published,
          m.review_note, m.reviewed_at, m.author_id,
          COALESCE(p.full_name, u.email) AS author_name,
@@ -16,7 +17,7 @@ const MATERIAL_SELECT = `
     LEFT JOIN users u ON u.id = m.author_id
     LEFT JOIN user_profiles p ON p.user_id = u.id`;
 
-// filter: { status, subject, authorId }
+// filter: { status, subject, authorId, mentorOnly }
 async function listMaterials(f, filter = {}) {
   const s = searchClause(f.cari, ['m.title', 'm.subject']);
   const where = [...s.where];
@@ -24,6 +25,7 @@ async function listMaterials(f, filter = {}) {
   if (filter.status) { where.push('m.status = ?'); params.push(filter.status); }
   if (filter.subject) { where.push('m.subject = ?'); params.push(filter.subject); }
   if (filter.authorId) { where.push('m.author_id = ?'); params.push(filter.authorId); }
+  if (filter.mentorOnly) { where.push("u.role = 'mentor'"); }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const offset = (f.halaman - 1) * f.perHalaman;
 
@@ -33,21 +35,25 @@ async function listMaterials(f, filter = {}) {
       LIMIT ? OFFSET ?`,
     [...params, f.perHalaman, offset]
   );
-  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM materials m ${whereSql}`, params);
+  const [[{ total }]] = await pool.query(
+    `SELECT COUNT(*) AS total FROM materials m LEFT JOIN users u ON u.id = m.author_id ${whereSql}`,
+    params
+  );
   return { rows, total: Number(total) };
 }
 
 async function getMaterial(id) {
-  const [rows] = await pool.query(`${MATERIAL_SELECT} WHERE m.id = ?`, [id]);
+  // detail membawa isi materi lengkap (content); daftar tidak, supaya ringan
+  const [rows] = await pool.query(`${MATERIAL_SELECT.replace('m.content_url,', 'm.content_url, m.content,')} WHERE m.id = ?`, [id]);
   return rows[0] || null;
 }
 
 async function createMaterial(d, { status, isPublished, authorId }) {
   const [r] = await pool.query(
     `INSERT INTO materials
-       (subject, title, description, content_url, image_url, estimated_minutes, sort_order, status, is_published, author_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [d.subject, d.title, d.description, d.content_url, d.image_url, d.estimated_minutes, d.sort_order,
+       (subject, title, description, content, content_url, image_url, estimated_minutes, sort_order, status, is_published, author_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [d.subject, d.title, d.description, d.content === undefined ? null : d.content, d.content_url, d.image_url, d.estimated_minutes, d.sort_order,
      status, isPublished, authorId || null]
   );
   return r.insertId;
@@ -55,9 +61,13 @@ async function createMaterial(d, { status, isPublished, authorId }) {
 
 // authorId diisi => hanya baris milik penulis itu (dipakai panel mentor)
 async function updateMaterial(id, d, authorId) {
-  const params = [d.subject, d.title, d.description, d.content_url, d.image_url, d.estimated_minutes, d.sort_order, id];
-  let sql = `UPDATE materials SET subject = ?, title = ?, description = ?, content_url = ?, image_url = ?,
-                    estimated_minutes = ?, sort_order = ? WHERE id = ?`;
+  const sets = ['subject = ?', 'title = ?', 'description = ?'];
+  const params = [d.subject, d.title, d.description];
+  // content tidak dikirim (undefined) => isi lama dipertahankan
+  if (d.content !== undefined) { sets.push('content = ?'); params.push(d.content); }
+  sets.push('content_url = ?', 'image_url = ?', 'estimated_minutes = ?', 'sort_order = ?');
+  params.push(d.content_url, d.image_url, d.estimated_minutes, d.sort_order, id);
+  let sql = `UPDATE materials SET ${sets.join(', ')} WHERE id = ?`;
   if (authorId) { sql += ' AND author_id = ?'; params.push(authorId); }
   const [r] = await pool.query(sql, params);
   return r.affectedRows;

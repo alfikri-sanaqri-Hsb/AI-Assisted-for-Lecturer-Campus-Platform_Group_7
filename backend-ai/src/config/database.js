@@ -10,6 +10,8 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0,
   enableKeepAlive: true,
+  // Beberapa penyedia MySQL gratis (mis. TiDB Cloud) mewajibkan TLS: isi DB_SSL=true di .env. Kosong = tidak berubah.
+  ssl: process.env.DB_SSL === 'true' ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
 });
 
 // Tes koneksi saat server pertama kali jalan

@@ -9,7 +9,9 @@ function parseId(value) {
 }
 
 function toMaterialResponse(row) {
-  return { ...row, is_completed: Boolean(row.is_completed) };
+  const out = { ...row, is_completed: Boolean(row.is_completed) };
+  if (row.has_content !== undefined) out.has_content = Boolean(row.has_content);
+  return out;
 }
 
 // GET /api/materials?subject=...

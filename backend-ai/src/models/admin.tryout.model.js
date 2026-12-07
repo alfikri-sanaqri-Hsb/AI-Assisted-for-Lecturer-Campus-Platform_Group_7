@@ -44,8 +44,8 @@ async function listQuestions(tryoutId) {
 async function createQuestion(tryoutId, q) {
   const [r] = await pool.query(
     `INSERT INTO questions (tryout_id, subject, question_text, option_a, option_b,
-       option_c, option_d, correct_option, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       option_c, option_d, correct_option, sort_order, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published')`,
     [tryoutId, q.subject, q.question_text, q.option_a, q.option_b,
      q.option_c, q.option_d, q.correct_option, q.sort_order || 0]
   );

@@ -3,7 +3,7 @@
 const pool = require('../config/database');
 const { searchClause } = require('../utils/listQuery');
 
-/* ================= PENUGASAN MENTOR -> SISWA ================= */
+/* ================= CEK KEBERADAAN ================= */
 
 async function mentorExists(id) {
   const [[row]] = await pool.query('SELECT id FROM mentors WHERE id = ?', [id]);
@@ -20,59 +20,6 @@ async function tryoutExists(id) {
   return !!row;
 }
 
-// Daftar siswa yang ditugaskan ke satu mentor (bentuk sama seperti daftar siswa admin)
-async function listStudentsByMentor(mentorId, f) {
-  const s = searchClause(f.cari, ['p.full_name', 'u.email', 'p.university']);
-  const where = ['ms.mentor_id = ?', ...s.where].join(' AND ');
-  const params = [mentorId, ...s.params];
-  const offset = (f.halaman - 1) * f.perHalaman;
-  const [rows] = await pool.query(
-    `SELECT u.id,
-            COALESCE(p.full_name, u.email) AS name,
-            u.email,
-            p.university AS school,
-            p.major AS target_major,
-            u.status,
-            u.is_premium,
-            u.created_at AS joined_at,
-            ms.assigned_at,
-            (SELECT COUNT(*) FROM tryout_attempts a WHERE a.user_id = u.id) AS tryout_count,
-            (SELECT ROUND(AVG(a.score), 2) FROM tryout_attempts a WHERE a.user_id = u.id) AS avg_score
-       FROM mentor_students ms
-       JOIN users u ON u.id = ms.student_id
-       LEFT JOIN user_profiles p ON p.user_id = u.id
-      WHERE ${where}
-      ORDER BY ${f.orderColumn} ${f.arah === 'asc' ? 'ASC' : 'DESC'}, u.id ASC
-      LIMIT ? OFFSET ?`,
-    [...params, f.perHalaman, offset]
-  );
-  const [[{ total }]] = await pool.query(
-    `SELECT COUNT(*) AS total
-       FROM mentor_students ms
-       JOIN users u ON u.id = ms.student_id
-       LEFT JOIN user_profiles p ON p.user_id = u.id
-      WHERE ${where}`,
-    params
-  );
-  return { rows, total: Number(total) };
-}
-
-async function assignStudent(mentorId, studentId) {
-  const [r] = await pool.query(
-    'INSERT INTO mentor_students (mentor_id, student_id) VALUES (?, ?)',
-    [mentorId, studentId]
-  );
-  return r.insertId;
-}
-
-async function unassignStudent(mentorId, studentId) {
-  const [r] = await pool.query(
-    'DELETE FROM mentor_students WHERE mentor_id = ? AND student_id = ?',
-    [mentorId, studentId]
-  );
-  return r.affectedRows;
-}
-
 /* ================= MENTOR: izin, status, rating, profil ================= */
 
 const MENTOR_FULL_SELECT = `
@@ -81,7 +28,7 @@ const MENTOR_FULL_SELECT = `
          m.availability_notes, m.created_at,
          u.email AS mentor_email,
          p.phone_number AS mentor_phone,
-         (SELECT COUNT(*) FROM mentor_students ms WHERE ms.mentor_id = m.id) AS assigned_students_count,
+         0 AS assigned_students_count,
          (SELECT COUNT(*) FROM materials mt WHERE mt.author_id = m.user_id) AS materials_count,
          (SELECT COUNT(*) FROM questions q WHERE q.author_id = m.user_id) AS questions_count,
          (SELECT COUNT(*) FROM tryouts t WHERE t.author_id = m.user_id) AS tryouts_count
@@ -167,7 +114,7 @@ async function deleteMentor(id) {
 const QUESTION_SORT = { terbaru: 'q.id', mapel: 'q.subject' };
 
 const QUESTION_SELECT = `
-  SELECT q.id, CONCAT('Q-', q.id) AS code, q.tryout_id, q.subject,
+  SELECT q.id, CONCAT('Q-', q.id) AS code, q.tryout_id, q.subtest_id, q.subject, q.question_type, q.short_answers,
          q.subject AS topic, q.subject AS subtest,
          q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e,
          q.correct_option,
@@ -188,6 +135,7 @@ async function listQuestions(f, filter = {}) {
   if (filter.status) { where.push('q.status = ?'); params.push(filter.status); }
   if (filter.subject) { where.push('q.subject = ?'); params.push(filter.subject); }
   if (filter.tryoutId) { where.push('q.tryout_id = ?'); params.push(filter.tryoutId); }
+  if (filter.subtestId) { where.push('q.subtest_id = ?'); params.push(filter.subtestId); }
   if (filter.authorId) { where.push('q.author_id = ?'); params.push(filter.authorId); }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const offset = (f.halaman - 1) * f.perHalaman;
@@ -206,14 +154,24 @@ async function getQuestion(id) {
   return rows[0] || null;
 }
 
-async function createQuestion(q, authorId) {
+// Nomor soal otomatis: bila sort_order kosong/0 dan soal masuk tryout, pakai nomor berikutnya di tryout itu.
+async function nextSortOrder(tryoutId) {
+  const [[row]] = await pool.query('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM questions WHERE tryout_id = ?', [tryoutId]);
+  return Number(row.next);
+}
+
+// status awal: 'draft' (bawaan) atau 'published' (admin yang langsung menerbitkan)
+async function createQuestion(q, authorId, status = 'draft') {
+  const sortOrder = q.sort_order || (q.tryout_id ? await nextSortOrder(q.tryout_id) : 0);
   const [r] = await pool.query(
     `INSERT INTO questions
-       (tryout_id, subject, question_text, option_a, option_b, option_c, option_d, option_e,
-        correct_option, difficulty, explanation, image_url, sort_order, status, author_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-    [q.tryout_id, q.subject, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-     q.option_e, q.correct_option, q.difficulty, q.explanation, q.image_url, q.sort_order, authorId || null]
+       (tryout_id, subject, question_type, question_text, option_a, option_b, option_c, option_d, option_e,
+        correct_option, short_answers, difficulty, explanation, image_url, sort_order, status, author_id, subtest_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
+     q.option_c, q.option_d, q.option_e, q.correct_option,
+     q.short_answers ? JSON.stringify(q.short_answers) : null,
+     q.difficulty, q.explanation, q.image_url, sortOrder, status, authorId || null, q.subtest_id || null]
   );
   return r.insertId;
 }
@@ -222,11 +180,14 @@ async function updateQuestion(id, q) {
   // tryout_id memakai COALESCE: alur lama (editor soal tryout) tidak mengirim tryout_id,
   // jadi jangan sampai update soal malah melepas soal dari tryout-nya.
   const [r] = await pool.query(
-    `UPDATE questions SET tryout_id = COALESCE(?, tryout_id), subject = ?, question_text = ?, option_a = ?, option_b = ?,
-            option_c = ?, option_d = ?, option_e = ?, correct_option = ?, difficulty = ?,
-            explanation = ?, image_url = ?, sort_order = ? WHERE id = ?`,
-    [q.tryout_id, q.subject, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-     q.option_e, q.correct_option, q.difficulty, q.explanation, q.image_url, q.sort_order, id]
+    `UPDATE questions SET tryout_id = COALESCE(?, tryout_id), subject = ?, question_type = ?, question_text = ?,
+            option_a = ?, option_b = ?, option_c = ?, option_d = ?, option_e = ?, correct_option = ?,
+            short_answers = ?, difficulty = ?, explanation = ?, image_url = ?,
+            sort_order = IF(? = 0, sort_order, ?), subtest_id = COALESCE(?, subtest_id) WHERE id = ?`,
+    [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
+     q.option_c, q.option_d, q.option_e, q.correct_option,
+     q.short_answers ? JSON.stringify(q.short_answers) : null,
+     q.difficulty, q.explanation, q.image_url, q.sort_order, q.sort_order, q.subtest_id || null, id]
   );
   return r.affectedRows;
 }
@@ -260,11 +221,7 @@ async function getTryoutDetail(id) {
   const [rows] = await pool.query(`${TRYOUT_DETAIL_SELECT} WHERE t.id = ?`, [id]);
   if (!rows[0]) return null;
   const t = rows[0];
-  const [subtests] = await pool.query(
-    `SELECT id, tryout_id, name, question_count, duration_minutes, sort_order, created_at, updated_at
-       FROM tryout_subtests WHERE tryout_id = ? ORDER BY sort_order, id`,
-    [id]
-  );
+  const subtests = await listSubtests(id);
   const [qs] = await pool.query('SELECT id FROM questions WHERE tryout_id = ? ORDER BY sort_order, id', [id]);
   t.subtests = subtests;
   t.question_ids = qs.map((q) => q.id);
@@ -294,13 +251,83 @@ async function requestWithdrawal(id, reason) {
 
 /* ---------- SUBTES ---------- */
 
+// attached_questions = soal yang sudah dimasukkan ke subtes; published_questions = yang sudah terbit (terlihat siswa)
 async function listSubtests(tryoutId) {
   const [rows] = await pool.query(
-    `SELECT id, tryout_id, name, question_count, duration_minutes, sort_order, created_at, updated_at
-       FROM tryout_subtests WHERE tryout_id = ? ORDER BY sort_order, id`,
+    `SELECT s.id, s.tryout_id, s.name, s.question_count, s.duration_minutes, s.sort_order, s.created_at, s.updated_at,
+            (SELECT COUNT(*) FROM questions q WHERE q.subtest_id = s.id) AS attached_questions,
+            (SELECT COUNT(*) FROM questions q WHERE q.subtest_id = s.id AND q.status = 'published') AS published_questions
+       FROM tryout_subtests s WHERE s.tryout_id = ? ORDER BY s.sort_order, s.id`,
     [tryoutId]
   );
   return rows;
+}
+
+// Hal-hal yang membuat tryout BELUM boleh diterbitkan (kosong = boleh).
+// Tanpa subtes: cukup punya soal terbit (satu timer total, cara lama).
+// Dengan subtes: tiap subtes butuh durasi dan soal terbit, dan semua soal terbit sudah masuk subtes.
+async function publishProblems(tryoutId) {
+  const subtests = await listSubtests(tryoutId);
+  const [[tot]] = await pool.query(
+    `SELECT SUM(status = 'published') AS published_total,
+            SUM(status = 'published' AND subtest_id IS NULL) AS no_subtest
+       FROM questions WHERE tryout_id = ?`,
+    [tryoutId]
+  );
+  const publishedTotal = Number(tot.published_total || 0);
+  const noSubtest = Number(tot.no_subtest || 0);
+  const problems = [];
+  if (!subtests.length) {
+    if (publishedTotal === 0) problems.push('belum ada soal berstatus terbit');
+    return problems;
+  }
+  for (const s of subtests) {
+    if (Number(s.duration_minutes) <= 0) problems.push(`subtes "${s.name}" belum punya durasi`);
+    if (Number(s.published_questions) === 0) problems.push(`subtes "${s.name}" belum punya soal terbit`);
+  }
+  if (noSubtest > 0) problems.push(`${noSubtest} soal terbit belum dimasukkan ke subtes`);
+  return problems;
+}
+
+// Ganti isi satu subtes dengan daftar soal (urutan = nomor soal 1, 2, 3, ...).
+// Soal yang tadinya di subtes itu tapi tidak ada di daftar dikembalikan ke bank soal.
+// Soal yang sedang dipakai tryout LAIN ditolak. Mengembalikan { ok } atau { error }.
+async function setSubtestQuestions(tryoutId, subtestId, ids) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (ids.length) {
+      const [found] = await conn.query(
+        `SELECT id, tryout_id FROM questions WHERE id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`,
+        ids
+      );
+      const known = new Set(found.map((r) => r.id));
+      const missing = ids.filter((x) => !known.has(x));
+      if (missing.length) { await conn.rollback(); return { error: `soal tidak ditemukan: ${missing.join(', ')}` }; }
+      const taken = found.filter((r) => r.tryout_id !== null && r.tryout_id !== tryoutId).map((r) => r.id);
+      if (taken.length) { await conn.rollback(); return { error: `soal sudah dipakai tryout lain: ${taken.join(', ')}`, conflict: true }; }
+    }
+    if (ids.length) {
+      await conn.query(
+        `UPDATE questions SET tryout_id = NULL, subtest_id = NULL
+          WHERE subtest_id = ? AND id NOT IN (${ids.map(() => '?').join(',')})`,
+        [subtestId, ...ids]
+      );
+    } else {
+      await conn.query('UPDATE questions SET tryout_id = NULL, subtest_id = NULL WHERE subtest_id = ?', [subtestId]);
+    }
+    for (let i = 0; i < ids.length; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await conn.query('UPDATE questions SET tryout_id = ?, subtest_id = ?, sort_order = ? WHERE id = ?', [tryoutId, subtestId, i + 1, ids[i]]);
+    }
+    await conn.commit();
+    return { ok: true };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 async function getSubtest(id) {
@@ -355,7 +382,17 @@ const SCHEDULE_SELECT = `
     FROM schedules s
     LEFT JOIN mentors m ON m.id = s.mentor_id`;
 
+async function syncExpiredSchedules() {
+  await pool.query(
+    `UPDATE schedules
+        SET status = 'Selesai'
+      WHERE status IN ('Terjadwal', 'Berlangsung')
+        AND COALESCE(ends_at, DATE_ADD(starts_at, INTERVAL 60 MINUTE)) < NOW()`
+  );
+}
+
 async function listSchedules(f, filter = {}) {
+  await syncExpiredSchedules();
   const s = searchClause(f.cari, ['s.title']);
   const where = [...s.where];
   const params = [...s.params];
@@ -491,25 +528,27 @@ const STUDENT_DETAIL_SELECT = `
          p.phone_number AS phone,
          '' AS grade,
          p.university AS school,
-         (SELECT CONCAT(pp.program_name, ' - ', pp.university)
-            FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
-           WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1) AS target_major,
-         (SELECT pp.university
-            FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
-           WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1) AS target_campus,
+         COALESCE(
+           (SELECT CONCAT(pp.program_name, ' - ', pp.university)
+              FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
+             WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1),
+           p.major
+         ) AS target_major,
+         COALESCE(
+           (SELECT pp.university
+              FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
+             WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1),
+           p.university
+         ) AS target_campus,
          u.status,
          u.is_premium,
          u.created_at AS joined_at,
          (SELECT COUNT(*) FROM tryout_attempts a WHERE a.user_id = u.id) AS tryout_count,
          (SELECT ROUND(AVG(a.score), 2) FROM tryout_attempts a WHERE a.user_id = u.id) AS avg_score,
-         ms.mentor_id AS assigned_mentor_id,
-         mm.name AS assigned_mentor_name,
          NULL AS last_active,
          NULL AS notes
     FROM users u
-    LEFT JOIN user_profiles p ON p.user_id = u.id
-    LEFT JOIN mentor_students ms ON ms.student_id = u.id
-    LEFT JOIN mentors mm ON mm.id = ms.mentor_id`;
+    LEFT JOIN user_profiles p ON p.user_id = u.id`;
 
 async function getStudentDetail(id) {
   const [rows] = await pool.query(`${STUDENT_DETAIL_SELECT} WHERE u.id = ? AND u.role = 'student'`, [id]);
@@ -586,16 +625,61 @@ async function deleteStudent(id) {
   return r.affectedRows;
 }
 
+async function setStudentTargetProgram(userId, programId) {
+  const [[prog]] = await pool.query('SELECT id, university, program_name FROM ptn_programs WHERE id = ?', [programId]);
+  if (!prog) return null;
+  await pool.query('INSERT IGNORE INTO user_targets (user_id, program_id) VALUES (?, ?)', [userId, programId]);
+  await pool.query(
+    'UPDATE user_profiles SET university = COALESCE(university, ?), major = COALESCE(major, ?) WHERE user_id = ?',
+    [prog.university, prog.program_name, userId]
+  );
+  return prog;
+}
+
+async function getMentorByUserId(userId) {
+  const [rows] = await pool.query(`${MENTOR_FULL_SELECT} WHERE m.user_id = ?`, [userId]);
+  if (!rows[0]) return null;
+  rows[0].permissions = parsePermissions(rows[0].permissions);
+  return rows[0];
+}
+
+async function listTryoutsByAuthor(authorId) {
+  const [rows] = await pool.query(`${TRYOUT_DETAIL_SELECT} WHERE t.author_id = ? ORDER BY t.id DESC`, [authorId]);
+  return rows;
+}
+
+async function createMentorTryout({ title, description, duration_minutes }, authorId) {
+  const [r] = await pool.query(
+    `INSERT INTO tryouts (title, description, duration_minutes, is_published, status, author_id)
+     VALUES (?, ?, ?, 0, 'draft', ?)`,
+    [title, description || null, duration_minutes || 0, authorId]
+  );
+  return r.insertId;
+}
+
+async function updateMentorTryout(id, { title, description, duration_minutes }) {
+  const [r] = await pool.query(
+    'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ? WHERE id = ?',
+    [title, description || null, duration_minutes || 0, id]
+  );
+  return r.affectedRows;
+}
+
+async function deleteMentorTryout(id) {
+  const [r] = await pool.query('DELETE FROM tryouts WHERE id = ?', [id]);
+  return r.affectedRows;
+}
+
 module.exports = {
   mentorExists, studentExists, tryoutExists,
-  listStudentsByMentor, assignStudent, unassignStudent,
-  MENTOR_FULL_SELECT, parsePermissions, getMentorFull,
+  MENTOR_FULL_SELECT, parsePermissions, getMentorFull, getMentorByUserId,
   setMentorPermissions, setMentorStatus, updateMentorProfile, updateMentorPhone, deleteMentor,
   QUESTION_SORT, listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
   getTryoutDetail, setTryoutStatus, requestWithdrawal,
-  listSubtests, getSubtest, createSubtest, updateSubtest, deleteSubtest,
-  SCHEDULE_SORT, listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule, findConflicts,
+  listTryoutsByAuthor, createMentorTryout, updateMentorTryout, deleteMentorTryout,
+  listSubtests, getSubtest, createSubtest, updateSubtest, deleteSubtest, publishProblems, setSubtestQuestions,
+  SCHEDULE_SORT, listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule, findConflicts, syncExpiredSchedules,
   getAllSettings, setSettings,
   AUDIT_SORT, listAuditLogs, createAuditLog, getAuditLog,
-  getStudentDetail, findStudentByEmail, createStudent, updateStudent, deleteStudent,
+  getStudentDetail, findStudentByEmail, createStudent, updateStudent, deleteStudent, setStudentTargetProgram,
 };

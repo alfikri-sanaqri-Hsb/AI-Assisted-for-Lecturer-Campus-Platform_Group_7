@@ -10,6 +10,8 @@ const { parseListQuery, buildMeta } = require('../utils/listQuery');
 const { logAdminAction } = require('../utils/auditLog');
 const { hashPassword } = require('../utils/password');
 const pool = require('../config/database');
+const { parseQuestionBody: parseQuestionBodyShared } = require('../utils/questionInput');
+const { parseShortAnswers } = require('../utils/grading');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -31,16 +33,29 @@ function normalizeStatus(raw, allowed) {
 // option_a..e dirangkai jadi array options, plus field camelCase pendamping.
 function toQuestionRow(q) {
   if (!q) return null;
-  const options = [
-    { key: 'A', text: q.option_a },
-    { key: 'B', text: q.option_b },
-    { key: 'C', text: q.option_c },
-    { key: 'D', text: q.option_d },
-  ];
-  if (q.option_e !== null && q.option_e !== undefined && q.option_e !== '') {
-    options.push({ key: 'E', text: q.option_e });
+  const isShort = q.question_type === 'short_answer';
+  const options = [];
+  if (!isShort) {
+    options.push(
+      { key: 'A', text: q.option_a },
+      { key: 'B', text: q.option_b },
+      { key: 'C', text: q.option_c },
+      { key: 'D', text: q.option_d }
+    );
+    if (q.option_e !== null && q.option_e !== undefined && q.option_e !== '') {
+      options.push({ key: 'E', text: q.option_e });
+    }
   }
-  return { ...q, options, correct_answer: q.correct_option, question_text: q.question_text, history: [] };
+  const correctAnswers = isShort ? parseShortAnswers(q.short_answers) : [];
+  return {
+    ...q,
+    short_answers: isShort ? correctAnswers : null,
+    options,
+    correct_answer: isShort ? null : q.correct_option,
+    correct_answers: correctAnswers,
+    question_text: q.question_text,
+    history: [],
+  };
 }
 
 function toScheduleRow(s) {
@@ -78,37 +93,6 @@ function ratingValue(value) {
   if (!Number.isFinite(n) || n < 0 || n > 5) throw v.bad('rating harus angka 0 sampai 5');
   return Math.round(n * 100) / 100;
 }
-
-/* ================= 1. PENUGASAN MENTOR -> SISWA ================= */
-
-// GET /api/admin/mentors/:id/students?halaman=&per_halaman=&cari=
-const listMentorStudents = handler(async (req, res) => {
-  const mentorId = v.id(req.params.id, 'mentor_id');
-  if (!(await model.mentorExists(mentorId))) throw notFound('Mentor');
-  const f = parseListQuery(req.query, { terbaru: 'u.id', nama: 'name' });
-  const { rows, total } = await model.listStudentsByMentor(mentorId, f);
-  res.json({ success: true, message: 'Daftar siswa binaan', data: rows, meta: buildMeta(f, total) });
-});
-
-// POST /api/admin/mentors/:id/students   body: { "student_id": 3 }
-const assignStudent = handler(async (req, res) => {
-  const mentorId = v.id(req.params.id, 'mentor_id');
-  const studentId = v.int(req.body.student_id, 'student_id', { min: 1, required: true });
-  if (!(await model.mentorExists(mentorId))) throw notFound('Mentor');
-  if (!(await model.studentExists(studentId))) throw v.bad('student_id harus akun siswa yang ada');
-  const id = await model.assignStudent(mentorId, studentId);
-  await logAdminAction(req, 'Tugaskan siswa ke mentor', 'MENTOR', mentorId, null, `student_id=${studentId}`);
-  res.status(201).json({ success: true, message: 'Siswa ditugaskan ke mentor', data: { id, mentor_id: mentorId, student_id: studentId } });
-});
-
-// DELETE /api/admin/mentors/:id/students/:studentId
-const unassignStudent = handler(async (req, res) => {
-  const mentorId = v.id(req.params.id, 'mentor_id');
-  const studentId = v.id(req.params.studentId, 'student_id');
-  if (!(await model.unassignStudent(mentorId, studentId))) throw notFound('Penugasan');
-  await logAdminAction(req, 'Lepas siswa dari mentor', 'MENTOR', mentorId, null, `student_id=${studentId}`);
-  res.json({ success: true, message: 'Siswa dilepas dari mentor', data: { mentor_id: mentorId, student_id: studentId } });
-});
 
 /* ================= 2. MENTOR: izin, status, rating, profil ================= */
 
@@ -176,30 +160,6 @@ const getMentorProfile = handler(async (req, res) => {
   });
 });
 
-// PUT /api/admin/mentors/:id/profile
-// body: { name?, title?, subject?, bio?, availability_notes?, phone?, rating? }
-// title -> major, subject -> subjects (kolom yang memang ada di tabel mentors).
-const updateMentorProfile = handler(async (req, res) => {
-  const id = v.id(req.params.id);
-  const m = await model.getMentorFull(id);
-  if (!m) throw notFound('Mentor');
-  const d = {
-    name: req.body.name !== undefined ? v.str(req.body.name, 'name', { max: 100 }) : undefined,
-    major: req.body.title !== undefined ? v.str(req.body.title, 'title', { max: 100 }) : undefined,
-    subjects: req.body.subject !== undefined ? v.str(req.body.subject, 'subject', { max: 255 }) : undefined,
-    bio: req.body.bio !== undefined ? v.str(req.body.bio, 'bio', { max: 5000 }) : undefined,
-    availability_notes: req.body.availability_notes !== undefined
-      ? v.str(req.body.availability_notes, 'availability_notes', { max: 5000 }) : undefined,
-    rating: ratingValue(req.body.rating),
-  };
-  await model.updateMentorProfile(id, d);
-  if (req.body.phone !== undefined) {
-    await model.updateMentorPhone(m.user_id, v.str(req.body.phone, 'phone', { max: 20 }));
-  }
-  const updated = await model.getMentorFull(id);
-  res.json({ success: true, message: 'Profil mentor diperbarui', data: toMentorProfile(updated) });
-});
-
 function toMentorProfile(m) {
   return {
     id: m.id,
@@ -243,6 +203,10 @@ const createStudent = handler(async (req, res) => {
     major: v.str(req.body.major, 'major', { max: 100 }),
     phoneNumber: v.str(req.body.phone_number, 'phone_number', { max: 20 }),
   });
+  if (req.body.target_program_id !== undefined && req.body.target_program_id !== null && req.body.target_program_id !== '') {
+    const programId = v.int(req.body.target_program_id, 'target_program_id', { min: 1 });
+    await model.setStudentTargetProgram(id, programId);
+  }
   const s = await model.getStudentDetail(id);
   await logAdminAction(req, 'Buat akun siswa', 'STUDENT', id, fullName);
   const data = { ...s };
@@ -285,49 +249,18 @@ const deleteStudent = handler(async (req, res) => {
   await logAdminAction(req, 'Hapus siswa', 'STUDENT', id, s.name);
   res.json({ success: true, message: 'Siswa dihapus', data: { id } });
 });
-
 /* ================= 3. BANK SOAL MANDIRI ================= */
 
-// Body soal diterima dua bentuk (dipakai adapter web maupun Postman):
-//  - bentuk web: { questionText, options: [{key:'A',text},...], correctAnswer, difficulty, explanation, ... }
-//  - bentuk backend: { question_text, option_a..option_e, correct_option, ... }
-// Aturan lama TETAP: option_a-d wajib. Baru di sini: boleh correct = E (wajib ada option_e).
-function parseQuestionBody(body = {}) {
-  const options = body.options;
-  let a; let b; let c; let d; let e;
-  if (Array.isArray(options)) {
-    const byKey = {};
-    for (const o of options) {
-      if (o && o.key) byKey[String(o.key).toUpperCase()] = o.text;
-    }
-    a = byKey.A; b = byKey.B; c = byKey.C; d = byKey.D; e = byKey.E;
-  } else {
-    a = body.option_a; b = body.option_b; c = body.option_c; d = body.option_d; e = body.option_e;
-  }
-  const q = {
-    tryout_id: (body.tryout_id === undefined || body.tryout_id === null || body.tryout_id === '')
-      ? null : v.int(body.tryout_id, 'tryout_id', { min: 1 }),
-    subject: v.str(body.subject || body.topic || body.subtest, 'subject', { max: 100, required: true }),
-    question_text: v.str(body.question_text || body.questionText, 'question_text', { max: 5000, required: true }),
-    option_a: v.str(a, 'option_a', { max: 5000, required: true }),
-    option_b: v.str(b, 'option_b', { max: 5000, required: true }),
-    option_c: v.str(c, 'option_c', { max: 5000, required: true }),
-    option_d: v.str(d, 'option_d', { max: 5000, required: true }),
-    option_e: v.str(e, 'option_e', { max: 5000 }),
-    correct_option: v.oneOf(
-      String(body.correct_option || body.correctAnswer || '').toUpperCase(),
-      'correct_option', ['A', 'B', 'C', 'D', 'E'], { required: true }
-    ),
-    difficulty: v.oneOf(
-      String(body.difficulty || 'sedang').toLowerCase(),
-      'difficulty', ['mudah', 'sedang', 'sulit']
-    ) || 'sedang',
-    explanation: v.str(body.explanation, 'explanation', { max: 5000 }),
-    image_url: v.url(body.image_url || body.imageUrl, 'image_url'),
-    sort_order: v.int(body.sort_order, 'sort_order', { min: 0, max: 100000 }),
-  };
-  if (q.correct_option === 'E' && !q.option_e) throw v.bad('option_e wajib diisi bila correct_option = E');
-  return q;
+// Body soal diterima dua bentuk (web & backend) dan dua jenis (pilihan ganda & isian singkat).
+// Aturannya ada di src/utils/questionInput.js, dipakai bersama oleh admin dan mentor.
+const parseQuestionBody = parseQuestionBodyShared;
+
+// subtest_id hanya boleh bersama tryout_id, dan subtes itu harus milik tryout tersebut
+async function checkSubtest(q) {
+  if (q.subtest_id === null || q.subtest_id === undefined) return;
+  if (q.tryout_id === null) throw v.bad('subtest_id harus diisi bersama tryout_id');
+  const sub = await model.getSubtest(q.subtest_id);
+  if (!sub || sub.tryout_id !== q.tryout_id) throw v.bad('subtest_id bukan subtes dari tryout tersebut');
 }
 
 // GET /api/admin/questions?status=&subject=&tryout_id=&author_id=&cari=&halaman=&per_halaman=
@@ -338,6 +271,7 @@ const listQuestions = handler(async (req, res) => {
       ? normalizeStatus(req.query.status, ['draft', 'review', 'approved', 'published', 'rejected']) : undefined,
     subject: v.str(req.query.subject, 'subject', { max: 100 }) || undefined,
     tryoutId: req.query.tryout_id !== undefined ? v.int(req.query.tryout_id, 'tryout_id', { min: 1 }) : undefined,
+    subtestId: req.query.subtest_id !== undefined ? v.int(req.query.subtest_id, 'subtest_id', { min: 1 }) : undefined,
     authorId: req.query.author_id !== undefined ? v.int(req.query.author_id, 'author_id', { min: 1 }) : undefined,
   };
   const { rows, total } = await model.listQuestions(f, filter);
@@ -351,13 +285,17 @@ const getQuestion = handler(async (req, res) => {
   res.json({ success: true, message: 'Detail soal', data: toQuestionRow(q) });
 });
 
-// POST /api/admin/questions (status awal selalu 'draft')
+// POST /api/admin/questions
+// status awal 'draft'. Admin boleh langsung menerbitkan: kirim "status": "published" (atau "PUBLISHED").
 const createQuestion = handler(async (req, res) => {
   const q = parseQuestionBody(req.body);
+  const status = req.body.status === undefined || req.body.status === ''
+    ? 'draft' : normalizeStatus(req.body.status, ['draft', 'published']);
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }
-  const id = await model.createQuestion(q, req.user.id);
+  await checkSubtest(q);
+  const id = await model.createQuestion(q, req.user.id, status);
   const row = await model.getQuestion(id);
   await logAdminAction(req, 'Buat soal bank soal', 'QUESTION', id, q.subject);
   res.status(201).json({ success: true, message: 'Soal dibuat', data: toQuestionRow(row) });
@@ -370,6 +308,7 @@ const updateQuestion = handler(async (req, res) => {
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }
+  await checkSubtest(q);
   if (!(await model.updateQuestion(id, q))) throw notFound('Soal');
   const row = await model.getQuestion(id);
   await logAdminAction(req, 'Ubah soal bank soal', 'QUESTION', id, q.subject);
@@ -418,6 +357,10 @@ const setTryoutStatus = handler(async (req, res) => {
   const reason = v.str(req.body.reason, 'reason', { max: 5000 });
   if (status === 'rejected' && !reason) throw v.bad('reason wajib diisi saat menolak tryout');
   if (!(await model.getTryoutDetail(id))) throw notFound('Tryout');
+  if (status === 'published') {
+    const problems = await model.publishProblems(id);
+    if (problems.length) throw v.bad(`Tryout belum bisa diterbitkan: ${problems.join('; ')}`, 409);
+  }
   await model.setTryoutStatus(id, status, reason);
   const t = await model.getTryoutDetail(id);
   await logAdminAction(req, `Ubah status tryout menjadi ${status}`, 'TRYOUT', id, t.title, reason);
@@ -482,6 +425,25 @@ const deleteSubtest = handler(async (req, res) => {
   if (!sub || sub.tryout_id !== tryoutId) throw notFound('Subtes');
   await model.deleteSubtest(subId);
   res.json({ success: true, message: 'Subtes dihapus', data: { id: subId } });
+});
+
+// PUT /api/admin/tryouts/:id/subtests/:subtestId/questions   body: { "question_ids": [12, 15, 9] }
+// Mengganti isi subtes. Urutan di daftar = nomor soal. Soal yang dibuang kembali ke bank soal.
+const setSubtestQuestions = handler(async (req, res) => {
+  const tryoutId = v.id(req.params.id);
+  const subtestId = v.id(req.params.subtestId, 'subtest_id');
+  const sub = await model.getSubtest(subtestId);
+  if (!sub || sub.tryout_id !== tryoutId) throw notFound('Subtes');
+  const raw = req.body.question_ids;
+  if (!Array.isArray(raw)) throw v.bad('question_ids harus array berisi id soal');
+  if (raw.length > 500) throw v.bad('question_ids maksimal 500 soal');
+  const ids = raw.map((x) => Number(x));
+  if (ids.some((x) => !Number.isInteger(x) || x <= 0)) throw v.bad('question_ids harus array berisi id soal');
+  if (new Set(ids).size !== ids.length) throw v.bad('question_ids tidak boleh berisi id yang sama dua kali');
+  const r = await model.setSubtestQuestions(tryoutId, subtestId, ids);
+  if (r.error) throw v.bad(r.error, r.conflict ? 409 : 400);
+  await logAdminAction(req, 'Susun soal subtes', 'TRYOUT', tryoutId, sub.name, `subtest_id=${subtestId}; soal=${ids.length}`);
+  res.json({ success: true, message: 'Soal subtes diperbarui', data: { tryout_id: tryoutId, subtest_id: subtestId, question_ids: ids } });
 });
 
 /* ================= 5. JADWAL ================= */
@@ -761,12 +723,12 @@ const createAuditLog = handler(async (req, res) => {
 });
 
 module.exports = {
-  listMentorStudents, assignStudent, unassignStudent,
-  updateMentorPermissions, updateMentorStatus, deleteMentor, getMentorProfile, updateMentorProfile,
+  toQuestionRow,
+  updateMentorPermissions, updateMentorStatus, deleteMentor, getMentorProfile,
   getStudentDetail, createStudent, updateStudent, deleteStudent,
   listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
   getTryoutDetail, setTryoutStatus, requestWithdrawal,
-  listSubtests, createSubtest, updateSubtest, deleteSubtest,
+  listSubtests, createSubtest, updateSubtest, deleteSubtest, setSubtestQuestions,
   listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule,
   listSchedulesByMentor, checkConflicts,
   setMaterialStatus,

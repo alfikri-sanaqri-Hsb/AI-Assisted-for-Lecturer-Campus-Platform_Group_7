@@ -3,15 +3,17 @@ const pool = require('../config/database');
 // Soal acak untuk latihan. Kunci jawaban tidak diambil di sini.
 async function getPracticeQuestions(subject, limit) {
   const params = [];
-  let where = '';
+  // Hanya soal yang sudah diterbitkan (published) yang boleh dilihat siswa
+  let where = "WHERE q.status = 'published'";
   if (subject) {
-    where = 'WHERE q.subject = ?';
+    where += ' AND q.subject = ?';
     params.push(subject);
   }
   params.push(limit);
 
   const [rows] = await pool.query(
-    `SELECT q.id, q.subject, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d
+    `SELECT q.id, q.subject, q.question_type, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
+            q.option_e, q.image_url
      FROM questions q
      ${where}
      ORDER BY RAND()
@@ -21,9 +23,10 @@ async function getPracticeQuestions(subject, limit) {
   return rows;
 }
 
+// Kunci untuk penilaian (hanya soal terbit)
 async function getCorrectOptions(questionIds) {
   const [rows] = await pool.query(
-    'SELECT id, correct_option FROM questions WHERE id IN (?)',
+    "SELECT id, question_type, correct_option, short_answers FROM questions WHERE id IN (?) AND status = 'published'",
     [questionIds]
   );
   return rows;
@@ -31,9 +34,9 @@ async function getCorrectOptions(questionIds) {
 
 async function insertPracticeAnswers(userId, rows, dateWib) {
   await pool.query(
-    `INSERT INTO practice_answers (user_id, question_id, selected_option, is_correct, answered_date)
+    `INSERT INTO practice_answers (user_id, question_id, selected_option, answer_text, is_correct, answered_date)
      VALUES ?`,
-    [rows.map((r) => [userId, r.question_id, r.selected_option, r.is_correct, dateWib])]
+    [rows.map((r) => [userId, r.question_id, r.selected_option, r.answer_text, r.is_correct, dateWib])]
   );
 }
 

@@ -35,15 +35,25 @@ async function listStudents(f) {
     `SELECT u.id,
             COALESCE(p.full_name, u.email) AS name,
             u.email,
+            p.phone_number AS phone,
             p.university AS school,
             u.status,
             u.is_premium,
             u.created_at AS joined_at,
             (SELECT COUNT(*) FROM tryout_attempts a WHERE a.user_id = u.id) AS tryout_count,
             (SELECT ROUND(AVG(a.score), 2) FROM tryout_attempts a WHERE a.user_id = u.id) AS avg_score,
-            (SELECT CONCAT(pp.program_name, ' - ', pp.university)
-               FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
-              WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1) AS target_major
+            COALESCE(
+              (SELECT CONCAT(pp.program_name, ' - ', pp.university)
+                 FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
+                WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1),
+              p.major
+            ) AS target_major,
+            COALESCE(
+              (SELECT pp.university
+                 FROM user_targets t JOIN ptn_programs pp ON pp.id = t.program_id
+                WHERE t.user_id = u.id ORDER BY t.id ASC LIMIT 1),
+              p.university
+            ) AS target_campus
        FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id
       WHERE ${where}
       ORDER BY ${f.orderColumn} ${f.arah === 'asc' ? 'ASC' : 'DESC'}, u.id ASC
@@ -63,21 +73,32 @@ async function setStudentStatus(id, status) {
   return r.affectedRows;
 }
 
-// Daftar mentor (tabel mentors)
+// Daftar mentor (tabel mentors + akun login & statistik konten)
 async function listMentors(f) {
-  const s = searchClause(f.cari, ['name', 'subjects', 'university']);
+  const s = searchClause(f.cari, ['m.name', 'm.subjects', 'm.university', 'u.email']);
   const where = s.where.length ? `WHERE ${s.where.join(' AND ')}` : '';
   const offset = (f.halaman - 1) * f.perHalaman;
 
   const [rows] = await pool.query(
-    `SELECT id, name, photo_url, university, major, bio, subjects, group_url,
-            is_active, is_featured, user_id, created_at
-       FROM mentors ${where}
-      ORDER BY ${f.orderColumn} ${f.arah === 'asc' ? 'ASC' : 'DESC'}, id ASC
+    `SELECT m.id, m.name, m.photo_url, m.university, m.major, m.bio, m.subjects, m.group_url,
+            m.is_active, m.is_featured, m.user_id, m.rating, m.status, m.permissions,
+            m.availability_notes, m.created_at,
+            u.email AS mentor_email, p.phone_number AS mentor_phone,
+            (SELECT COUNT(*) FROM materials mt WHERE mt.author_id = m.user_id) AS materials_count,
+            (SELECT COUNT(*) FROM questions q WHERE q.author_id = m.user_id) AS questions_count,
+            (SELECT COUNT(*) FROM tryouts t WHERE t.author_id = m.user_id) AS tryouts_count
+       FROM mentors m
+       LEFT JOIN users u ON u.id = m.user_id
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       ${where}
+      ORDER BY ${f.orderColumn} ${f.arah === 'asc' ? 'ASC' : 'DESC'}, m.id ASC
       LIMIT ? OFFSET ?`,
     [...s.params, f.perHalaman, offset]
   );
-  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM mentors ${where}`, s.params);
+  const [[{ total }]] = await pool.query(
+    `SELECT COUNT(*) AS total FROM mentors m LEFT JOIN users u ON u.id = m.user_id ${where}`,
+    s.params
+  );
   return { rows, total: Number(total) };
 }
 

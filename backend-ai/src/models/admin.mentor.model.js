@@ -20,6 +20,11 @@ async function isMentorAccount(userId) {
   return rows.length > 0;
 }
 
+async function findUserByEmail(email) {
+  const [[row]] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
+  return row || null;
+}
+
 async function createMentor(d) {
   const [r] = await pool.query(
     `INSERT INTO mentors (name, photo_url, university, major, bio, subjects, group_url, is_featured, is_active, user_id)
@@ -27,6 +32,40 @@ async function createMentor(d) {
     [d.name, d.photo_url, d.university, d.major, d.bio, d.subjects, d.group_url, d.is_featured, d.is_active, d.user_id]
   );
   return r.insertId;
+}
+
+// Buat profil mentor sekaligus akun login (role=mentor) dalam 1 transaksi
+async function createMentorWithAccount({ mentorData, email, passwordHash, phone }) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const status = mentorData.is_active ? 'active' : 'inactive';
+    const [u] = await conn.query(
+      "INSERT INTO users (email, password_hash, role, status) VALUES (?, ?, 'mentor', ?)",
+      [email, passwordHash, status]
+    );
+    const userId = u.insertId;
+    await conn.query(
+      'INSERT INTO user_profiles (user_id, full_name, phone_number) VALUES (?, ?, ?)',
+      [userId, mentorData.name, phone || null]
+    );
+    const [m] = await conn.query(
+      `INSERT INTO mentors (name, photo_url, university, major, bio, subjects, group_url, is_featured, is_active, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        mentorData.name, mentorData.photo_url, mentorData.university, mentorData.major,
+        mentorData.bio, mentorData.subjects, mentorData.group_url, mentorData.is_featured,
+        mentorData.is_active, userId,
+      ]
+    );
+    await conn.commit();
+    return { id: m.insertId, user_id: userId };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 async function updateMentor(id, d) {
@@ -92,6 +131,6 @@ async function deleteSession(id) {
 
 module.exports = {
   SESSION_SORT,
-  getMentor, isMentorAccount, createMentor, updateMentor, setMentorActive,
+  getMentor, isMentorAccount, findUserByEmail, createMentor, createMentorWithAccount, updateMentor, setMentorActive,
   listSessions, createSession, updateSession, deleteSession,
 };

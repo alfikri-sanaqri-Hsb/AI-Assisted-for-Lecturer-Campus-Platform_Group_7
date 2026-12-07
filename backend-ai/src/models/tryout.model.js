@@ -1,6 +1,7 @@
 const pool = require('../config/database');
 const { recordActivity } = require('./progress.model');
 const { toWibDate } = require('../utils/streak');
+const { gradeAnswer } = require('../utils/grading');
 
 async function getTryouts() {
   const [rows] = await pool.query(
@@ -9,7 +10,7 @@ async function getTryouts() {
   return rows;
 }
 
-// Detail 1 tryout untuk siswa (termasuk daftar subtes dan jumlah soal)
+// Detail 1 tryout untuk siswa (termasuk daftar subtes dan jumlah soal terbit)
 async function getTryoutDetail(id) {
   const [[tryout]] = await pool.query(
     'SELECT id, title, description, duration_minutes, is_published, created_at FROM tryouts WHERE id = ? AND is_published = 1',
@@ -17,29 +18,46 @@ async function getTryoutDetail(id) {
   );
   if (!tryout) return null;
 
+  // question_count = soal TERBIT di subtes itu (bukan angka rencana di tabel)
   const [subtests] = await pool.query(
-    'SELECT id, name, question_count, duration_minutes, sort_order FROM tryout_subtests WHERE tryout_id = ? ORDER BY sort_order, id',
+    `SELECT s.id, s.name, s.duration_minutes, s.sort_order,
+            (SELECT COUNT(*) FROM questions q WHERE q.subtest_id = s.id AND q.status = 'published') AS question_count
+       FROM tryout_subtests s WHERE s.tryout_id = ? ORDER BY s.sort_order, s.id`,
     [id]
   );
 
   const [[{ total_questions }]] = await pool.query(
-    'SELECT COUNT(*) AS total_questions FROM questions WHERE tryout_id = ?',
+    "SELECT COUNT(*) AS total_questions FROM questions WHERE tryout_id = ? AND status = 'published'",
     [id]
   );
 
+  // Ada subtes -> tiap subtes punya timer sendiri; total waktu hanya keterangan (jumlah durasi subtes).
+  // Tanpa subtes -> satu timer total (tryouts.duration_minutes), cara lama.
+  const perSubtest = subtests.length > 0;
   return {
     ...tryout,
     question_count: Number(total_questions),
-    subtests,
+    timer_mode: perSubtest ? 'per_subtest' : 'total',
+    total_duration_minutes: perSubtest
+      ? subtests.reduce((sum, s) => sum + Number(s.duration_minutes || 0), 0)
+      : Number(tryout.duration_minutes || 0),
+    subtests: subtests.map((s) => ({ ...s, question_count: Number(s.question_count) })),
   };
 }
 
 // Soal untuk dikerjakan: TANPA kunci jawaban
-async function getQuestionsForTryout(tryoutId) {
+// subtestId (opsional): hanya soal subtes itu. Urutan: subtes (sort_order), lalu nomor soal.
+async function getQuestionsForTryout(tryoutId, subtestId) {
+  const params = [tryoutId];
+  let extra = '';
+  if (subtestId) { extra = ' AND q.subtest_id = ?'; params.push(subtestId); }
   const [rows] = await pool.query(
-    `SELECT id, subject, question_text, option_a, option_b, option_c, option_d, sort_order
-     FROM questions WHERE tryout_id = ? ORDER BY sort_order, id`,
-    [tryoutId]
+    `SELECT q.id, q.subtest_id, q.subject, q.question_type, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e,
+            q.image_url, q.sort_order
+     FROM questions q LEFT JOIN tryout_subtests s ON s.id = q.subtest_id
+     WHERE q.tryout_id = ? AND q.status = 'published'${extra}
+     ORDER BY COALESCE(s.sort_order, 0), s.id, q.sort_order, q.id`,
+    params
   );
   return rows;
 }
@@ -51,7 +69,7 @@ async function submitAttempt(userId, tryoutId, answers) {
     await conn.beginTransaction();
 
     const [questions] = await conn.query(
-      'SELECT id, correct_option FROM questions WHERE tryout_id = ?',
+      "SELECT id, question_type, correct_option, short_answers FROM questions WHERE tryout_id = ? AND status = 'published'",
       [tryoutId]
     );
     if (questions.length === 0) {
@@ -60,13 +78,12 @@ async function submitAttempt(userId, tryoutId, answers) {
       throw err;
     }
 
-    const selected = new Map(answers.map((a) => [Number(a.question_id), a.selected_option]));
+    const given = new Map(answers.map((a) => [Number(a && a.question_id), a]));
     let correctCount = 0;
     const rows = questions.map((q) => {
-      const choice = selected.get(q.id) || null;
-      const isCorrect = choice === q.correct_option ? 1 : 0;
-      correctCount += isCorrect;
-      return [q.id, choice, isCorrect];
+      const g = gradeAnswer(q, given.get(q.id));
+      correctCount += g.is_correct;
+      return [q.id, g.selected_option, g.answer_text, g.is_correct];
     });
 
     const score = Math.round((correctCount / questions.length) * 10000) / 100;
@@ -78,7 +95,7 @@ async function submitAttempt(userId, tryoutId, answers) {
     );
 
     await conn.query(
-      'INSERT INTO attempt_answers (attempt_id, question_id, selected_option, is_correct) VALUES ?',
+      'INSERT INTO attempt_answers (attempt_id, question_id, selected_option, answer_text, is_correct) VALUES ?',
       [rows.map((r) => [attempt.insertId, ...r])]
     );
 
@@ -108,16 +125,30 @@ async function getAttemptResult(userId, attemptId) {
   if (!attempt) return null;
 
   const [rows] = await pool.query(
-    `SELECT q.id, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-            q.correct_option, ans.selected_option, ans.is_correct
+    `SELECT q.id, q.subtest_id, q.question_type, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e,
+            q.image_url, q.correct_option, q.short_answers, ans.selected_option, ans.answer_text, ans.is_correct
      FROM attempt_answers ans
      JOIN questions q ON q.id = ans.question_id
+     LEFT JOIN tryout_subtests s ON s.id = q.subtest_id
      WHERE ans.attempt_id = ?
-     ORDER BY q.sort_order, q.id`,
+     ORDER BY COALESCE(s.sort_order, 0), s.id, q.sort_order, q.id`,
     [attemptId]
   );
 
-  return { attempt, rows };
+  // Rincian nilai per subtes (kosong bila tryout tanpa subtes)
+  const [subtestRows] = await pool.query(
+    `SELECT s.id AS subtest_id, s.name, s.duration_minutes, s.sort_order,
+            COUNT(*) AS total_questions, SUM(ans.is_correct) AS correct_count
+       FROM attempt_answers ans
+       JOIN questions q ON q.id = ans.question_id
+       JOIN tryout_subtests s ON s.id = q.subtest_id
+      WHERE ans.attempt_id = ?
+      GROUP BY s.id, s.name, s.duration_minutes, s.sort_order
+      ORDER BY s.sort_order, s.id`,
+    [attemptId]
+  );
+
+  return { attempt, rows, subtestRows };
 }
 
 module.exports = { getTryouts, getTryoutDetail, getQuestionsForTryout, submitAttempt, getAttemptResult };
