@@ -114,7 +114,7 @@ async function deleteMentor(id) {
 const QUESTION_SORT = { terbaru: 'q.id', mapel: 'q.subject' };
 
 const QUESTION_SELECT = `
-  SELECT q.id, CONCAT('Q-', q.id) AS code, q.tryout_id, q.subject, q.question_type, q.short_answers,
+  SELECT q.id, CONCAT('Q-', q.id) AS code, q.tryout_id, q.subtest_id, q.subject, q.question_type, q.short_answers,
          q.subject AS topic, q.subject AS subtest,
          q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e,
          q.correct_option,
@@ -135,6 +135,7 @@ async function listQuestions(f, filter = {}) {
   if (filter.status) { where.push('q.status = ?'); params.push(filter.status); }
   if (filter.subject) { where.push('q.subject = ?'); params.push(filter.subject); }
   if (filter.tryoutId) { where.push('q.tryout_id = ?'); params.push(filter.tryoutId); }
+  if (filter.subtestId) { where.push('q.subtest_id = ?'); params.push(filter.subtestId); }
   if (filter.authorId) { where.push('q.author_id = ?'); params.push(filter.authorId); }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const offset = (f.halaman - 1) * f.perHalaman;
@@ -165,12 +166,12 @@ async function createQuestion(q, authorId, status = 'draft') {
   const [r] = await pool.query(
     `INSERT INTO questions
        (tryout_id, subject, question_type, question_text, option_a, option_b, option_c, option_d, option_e,
-        correct_option, short_answers, difficulty, explanation, image_url, sort_order, status, author_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        correct_option, short_answers, difficulty, explanation, image_url, sort_order, status, author_id, subtest_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
      q.option_c, q.option_d, q.option_e, q.correct_option,
      q.short_answers ? JSON.stringify(q.short_answers) : null,
-     q.difficulty, q.explanation, q.image_url, sortOrder, status, authorId || null]
+     q.difficulty, q.explanation, q.image_url, sortOrder, status, authorId || null, q.subtest_id || null]
   );
   return r.insertId;
 }
@@ -182,11 +183,11 @@ async function updateQuestion(id, q) {
     `UPDATE questions SET tryout_id = COALESCE(?, tryout_id), subject = ?, question_type = ?, question_text = ?,
             option_a = ?, option_b = ?, option_c = ?, option_d = ?, option_e = ?, correct_option = ?,
             short_answers = ?, difficulty = ?, explanation = ?, image_url = ?,
-            sort_order = IF(? = 0, sort_order, ?) WHERE id = ?`,
+            sort_order = IF(? = 0, sort_order, ?), subtest_id = COALESCE(?, subtest_id) WHERE id = ?`,
     [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
      q.option_c, q.option_d, q.option_e, q.correct_option,
      q.short_answers ? JSON.stringify(q.short_answers) : null,
-     q.difficulty, q.explanation, q.image_url, q.sort_order, q.sort_order, id]
+     q.difficulty, q.explanation, q.image_url, q.sort_order, q.sort_order, q.subtest_id || null, id]
   );
   return r.affectedRows;
 }
@@ -220,11 +221,7 @@ async function getTryoutDetail(id) {
   const [rows] = await pool.query(`${TRYOUT_DETAIL_SELECT} WHERE t.id = ?`, [id]);
   if (!rows[0]) return null;
   const t = rows[0];
-  const [subtests] = await pool.query(
-    `SELECT id, tryout_id, name, question_count, duration_minutes, sort_order, created_at, updated_at
-       FROM tryout_subtests WHERE tryout_id = ? ORDER BY sort_order, id`,
-    [id]
-  );
+  const subtests = await listSubtests(id);
   const [qs] = await pool.query('SELECT id FROM questions WHERE tryout_id = ? ORDER BY sort_order, id', [id]);
   t.subtests = subtests;
   t.question_ids = qs.map((q) => q.id);
@@ -254,13 +251,83 @@ async function requestWithdrawal(id, reason) {
 
 /* ---------- SUBTES ---------- */
 
+// attached_questions = soal yang sudah dimasukkan ke subtes; published_questions = yang sudah terbit (terlihat siswa)
 async function listSubtests(tryoutId) {
   const [rows] = await pool.query(
-    `SELECT id, tryout_id, name, question_count, duration_minutes, sort_order, created_at, updated_at
-       FROM tryout_subtests WHERE tryout_id = ? ORDER BY sort_order, id`,
+    `SELECT s.id, s.tryout_id, s.name, s.question_count, s.duration_minutes, s.sort_order, s.created_at, s.updated_at,
+            (SELECT COUNT(*) FROM questions q WHERE q.subtest_id = s.id) AS attached_questions,
+            (SELECT COUNT(*) FROM questions q WHERE q.subtest_id = s.id AND q.status = 'published') AS published_questions
+       FROM tryout_subtests s WHERE s.tryout_id = ? ORDER BY s.sort_order, s.id`,
     [tryoutId]
   );
   return rows;
+}
+
+// Hal-hal yang membuat tryout BELUM boleh diterbitkan (kosong = boleh).
+// Tanpa subtes: cukup punya soal terbit (satu timer total, cara lama).
+// Dengan subtes: tiap subtes butuh durasi dan soal terbit, dan semua soal terbit sudah masuk subtes.
+async function publishProblems(tryoutId) {
+  const subtests = await listSubtests(tryoutId);
+  const [[tot]] = await pool.query(
+    `SELECT SUM(status = 'published') AS published_total,
+            SUM(status = 'published' AND subtest_id IS NULL) AS no_subtest
+       FROM questions WHERE tryout_id = ?`,
+    [tryoutId]
+  );
+  const publishedTotal = Number(tot.published_total || 0);
+  const noSubtest = Number(tot.no_subtest || 0);
+  const problems = [];
+  if (!subtests.length) {
+    if (publishedTotal === 0) problems.push('belum ada soal berstatus terbit');
+    return problems;
+  }
+  for (const s of subtests) {
+    if (Number(s.duration_minutes) <= 0) problems.push(`subtes "${s.name}" belum punya durasi`);
+    if (Number(s.published_questions) === 0) problems.push(`subtes "${s.name}" belum punya soal terbit`);
+  }
+  if (noSubtest > 0) problems.push(`${noSubtest} soal terbit belum dimasukkan ke subtes`);
+  return problems;
+}
+
+// Ganti isi satu subtes dengan daftar soal (urutan = nomor soal 1, 2, 3, ...).
+// Soal yang tadinya di subtes itu tapi tidak ada di daftar dikembalikan ke bank soal.
+// Soal yang sedang dipakai tryout LAIN ditolak. Mengembalikan { ok } atau { error }.
+async function setSubtestQuestions(tryoutId, subtestId, ids) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (ids.length) {
+      const [found] = await conn.query(
+        `SELECT id, tryout_id FROM questions WHERE id IN (${ids.map(() => '?').join(',')}) FOR UPDATE`,
+        ids
+      );
+      const known = new Set(found.map((r) => r.id));
+      const missing = ids.filter((x) => !known.has(x));
+      if (missing.length) { await conn.rollback(); return { error: `soal tidak ditemukan: ${missing.join(', ')}` }; }
+      const taken = found.filter((r) => r.tryout_id !== null && r.tryout_id !== tryoutId).map((r) => r.id);
+      if (taken.length) { await conn.rollback(); return { error: `soal sudah dipakai tryout lain: ${taken.join(', ')}`, conflict: true }; }
+    }
+    if (ids.length) {
+      await conn.query(
+        `UPDATE questions SET tryout_id = NULL, subtest_id = NULL
+          WHERE subtest_id = ? AND id NOT IN (${ids.map(() => '?').join(',')})`,
+        [subtestId, ...ids]
+      );
+    } else {
+      await conn.query('UPDATE questions SET tryout_id = NULL, subtest_id = NULL WHERE subtest_id = ?', [subtestId]);
+    }
+    for (let i = 0; i < ids.length; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await conn.query('UPDATE questions SET tryout_id = ?, subtest_id = ?, sort_order = ? WHERE id = ?', [tryoutId, subtestId, i + 1, ids[i]]);
+    }
+    await conn.commit();
+    return { ok: true };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 async function getSubtest(id) {
@@ -610,7 +677,7 @@ module.exports = {
   QUESTION_SORT, listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
   getTryoutDetail, setTryoutStatus, requestWithdrawal,
   listTryoutsByAuthor, createMentorTryout, updateMentorTryout, deleteMentorTryout,
-  listSubtests, getSubtest, createSubtest, updateSubtest, deleteSubtest,
+  listSubtests, getSubtest, createSubtest, updateSubtest, deleteSubtest, publishProblems, setSubtestQuestions,
   SCHEDULE_SORT, listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule, findConflicts, syncExpiredSchedules,
   getAllSettings, setSettings,
   AUDIT_SORT, listAuditLogs, createAuditLog, getAuditLog,

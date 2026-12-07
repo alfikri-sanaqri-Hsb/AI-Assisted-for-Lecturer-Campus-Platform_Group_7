@@ -9,7 +9,7 @@
 --   B. Materi & video ....... materials, user_material_progress, videos, user_video_views
 --   C. Tryout & latihan ..... tryouts, questions, tryout_subtests, tryout_attempts,
 --                             attempt_answers, practice_answers
---   D. Mentor & jadwal ...... mentors, mentor_sessions, mentor_students, schedules
+--   D. Mentor & jadwal ...... mentors, mentor_sessions, schedules
 --   E. Konten home .......... testimonials
 --   F. AI & PTN ............. ai_insights, ai_audit_logs, ptn_programs, user_targets, ptn_estimates
 --   G. Lain-lain ............ feedback, subscription_orders, password_resets
@@ -34,7 +34,7 @@
 --   migrasi 002 ............ users.premium_until
 --   migrasi 003 ............ user_profiles.nickname
 --   migrasi 004 ............ password_resets
---   migrasi 005 (fix8) ..... web admin: mentor_students, tryout_subtests, admin_settings, audit_logs,
+--   migrasi 005 (fix8) ..... web admin: tryout_subtests, admin_settings, audit_logs,
 --                            kolom baru di mentors, questions, tryouts, schedules
 --   migrasi 006 ............ subscription_orders.snap_token, payment_url (Midtrans)
 --   migrasi 007 (fix13) .... pengawasan tryout + notifikasi (4 tabel)
@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS tryouts (
 CREATE TABLE IF NOT EXISTS questions (
   id             INT AUTO_INCREMENT PRIMARY KEY,
   tryout_id      INT          NULL,
+  subtest_id     INT          NULL COMMENT 'subtes tempat soal ini dikerjakan',
   subject        VARCHAR(100) NOT NULL,
   question_type  ENUM('multiple_choice','short_answer') NOT NULL DEFAULT 'multiple_choice',
   question_text  TEXT         NOT NULL,
@@ -228,6 +229,7 @@ CREATE TABLE IF NOT EXISTS questions (
   updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
   INDEX idx_tryout_id (tryout_id),
+  INDEX idx_question_subtest (subtest_id),
   INDEX idx_subject   (subject),
   FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE SET NULL,
   CONSTRAINT fk_question_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
@@ -247,6 +249,9 @@ CREATE TABLE IF NOT EXISTS tryout_subtests (
   INDEX idx_sub_tryout (tryout_id),
   CONSTRAINT fk_sub_tryout FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- (migrasi 010) soal terikat ke subtes; dibuat di sini karena tryout_subtests baru ada setelah questions
+ALTER TABLE questions ADD CONSTRAINT fk_question_subtest FOREIGN KEY (subtest_id) REFERENCES tryout_subtests(id) ON DELETE SET NULL;
 
 -- 12. tryout_attempts: setiap kali siswa selesai mengerjakan satu tryout
 CREATE TABLE IF NOT EXISTS tryout_attempts (
@@ -337,20 +342,6 @@ CREATE TABLE IF NOT EXISTS mentor_sessions (
 
   INDEX idx_session_mentor (mentor_id),
   CONSTRAINT fk_session_mentor FOREIGN KEY (mentor_id) REFERENCES mentors(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 17. mentor_students: penugasan mentor ke siswa binaan (web admin)
-CREATE TABLE IF NOT EXISTS mentor_students (
-  id          INT AUTO_INCREMENT PRIMARY KEY,
-  mentor_id   INT       NOT NULL,
-  student_id  INT       NOT NULL,
-  assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-  UNIQUE KEY uq_mentor_student (mentor_id, student_id),
-  INDEX idx_ms_mentor  (mentor_id),
-  INDEX idx_ms_student (student_id),
-  CONSTRAINT fk_ms_mentor  FOREIGN KEY (mentor_id)  REFERENCES mentors(id) ON DELETE CASCADE,
-  CONSTRAINT fk_ms_student FOREIGN KEY (student_id) REFERENCES users(id)   ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 18. schedules: jadwal tryout / kelas (tampil di home siswa dan web admin).

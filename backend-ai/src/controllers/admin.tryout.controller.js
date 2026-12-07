@@ -1,4 +1,5 @@
 const model = require('../models/admin.tryout.model');
+const webModel = require('../models/admin.web.model');
 const { parseQuestionBody } = require('../utils/questionInput');
 const { parseShortAnswers } = require('../utils/grading');
 
@@ -25,6 +26,9 @@ async function createTryout(req, res, next) {
     if (duration_minutes !== undefined && (!Number.isInteger(duration_minutes) || duration_minutes < 0)) {
       return res.status(400).json({ success: false, message: 'duration_minutes harus bilangan bulat >= 0' });
     }
+    if (req.body.is_published) {
+      return res.status(409).json({ success: false, message: 'Tryout baru belum punya soal. Buat dulu sebagai draft, isi soal, lalu terbitkan.' });
+    }
     const id = await model.createTryout(req.body);
     return res.status(201).json({ success: true, message: 'Tryout dibuat', data: { id } });
   } catch (err) { next(err); }
@@ -34,6 +38,12 @@ async function updateTryout(req, res, next) {
   try {
     const id = badId(req, res);
     if (id === null) return;
+    if (req.body.is_published) {
+      const problems = await webModel.publishProblems(id);
+      if (problems.length) {
+        return res.status(409).json({ success: false, message: `Tryout belum bisa diterbitkan: ${problems.join('; ')}` });
+      }
+    }
     const changed = await model.updateTryout(id, req.body);
     if (!changed) return res.status(404).json({ success: false, message: 'Tryout tidak ditemukan' });
     return res.json({ success: true, message: 'Tryout diperbarui', data: { id } });

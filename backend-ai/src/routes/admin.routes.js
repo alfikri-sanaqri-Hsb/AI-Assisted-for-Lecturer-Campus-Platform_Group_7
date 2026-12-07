@@ -69,7 +69,6 @@ router.patch('/mentors/:id/status', web.updateMentorStatus);
 router.delete('/mentors/:id', web.deleteMentor);
 router.get('/mentors/:id/profile', web.getMentorProfile);
 
-
 // ---------- fix8: siswa (lengkapi adapter) ----------
 router.get('/students/:id', web.getStudentDetail);
 router.post('/students', web.createStudent);
@@ -92,6 +91,7 @@ router.get('/tryouts/:id/subtests', web.listSubtests);
 router.post('/tryouts/:id/subtests', web.createSubtest);
 router.put('/tryouts/:id/subtests/:subtestId', web.updateSubtest);
 router.delete('/tryouts/:id/subtests/:subtestId', web.deleteSubtest);
+router.put('/tryouts/:id/subtests/:subtestId/questions', web.setSubtestQuestions);
 
 // ---------- fix8: jadwal ----------
 // PENTING: /schedules/check-conflicts HARUS di atas /schedules/:id,

@@ -53,6 +53,8 @@ function parseQuestionBody(body = {}) {
     question_type: type,
     tryout_id: (body.tryout_id === undefined || body.tryout_id === null || body.tryout_id === '')
       ? null : v.int(body.tryout_id, 'tryout_id', { min: 1 }),
+    subtest_id: (body.subtest_id === undefined || body.subtest_id === null || body.subtest_id === '')
+      ? null : v.int(body.subtest_id, 'subtest_id', { min: 1 }),
     subject: v.str(body.subject || body.topic || body.subtest, 'subject', { max: 100, required: true }),
     question_text: v.str(body.question_text || body.questionText, 'question_text', { max: 5000, required: true }),
     option_a: null, option_b: null, option_c: null, option_d: null, option_e: null,

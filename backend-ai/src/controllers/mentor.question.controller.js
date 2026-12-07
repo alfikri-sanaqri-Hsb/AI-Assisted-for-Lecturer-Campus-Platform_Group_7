@@ -62,6 +62,7 @@ const create = handler(async (req, res) => {
   await requirePermission(req.user.id, 'canCreateQuestions', 'Anda belum diberi izin membuat soal. Hubungi admin.');
   const q = parseQuestionBody(req.body);
   q.tryout_id = null; // menyusun paket tryout dilakukan admin
+  q.subtest_id = null;
   const id = await model.createQuestion(q, req.user.id, 'draft');
   await logAdminAction(req, 'Buat soal', 'QUESTION', id, q.subject);
   res.status(201).json({ success: true, message: 'Draft soal dibuat', data: toQuestionRow(await model.getQuestion(id)) });
@@ -77,6 +78,7 @@ const update = handler(async (req, res) => {
   }
   const q = parseQuestionBody(req.body);
   q.tryout_id = null; // COALESCE di model: tryout lama (bila ada) tidak dilepas
+  q.subtest_id = null;
   await model.updateQuestion(id, q);
   await logAdminAction(req, 'Ubah soal', 'QUESTION', id, q.subject);
   res.json({ success: true, message: 'Soal diperbarui', data: toQuestionRow(await model.getQuestion(id)) });

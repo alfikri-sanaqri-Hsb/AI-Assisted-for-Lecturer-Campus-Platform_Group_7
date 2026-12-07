@@ -255,6 +255,14 @@ const deleteStudent = handler(async (req, res) => {
 // Aturannya ada di src/utils/questionInput.js, dipakai bersama oleh admin dan mentor.
 const parseQuestionBody = parseQuestionBodyShared;
 
+// subtest_id hanya boleh bersama tryout_id, dan subtes itu harus milik tryout tersebut
+async function checkSubtest(q) {
+  if (q.subtest_id === null || q.subtest_id === undefined) return;
+  if (q.tryout_id === null) throw v.bad('subtest_id harus diisi bersama tryout_id');
+  const sub = await model.getSubtest(q.subtest_id);
+  if (!sub || sub.tryout_id !== q.tryout_id) throw v.bad('subtest_id bukan subtes dari tryout tersebut');
+}
+
 // GET /api/admin/questions?status=&subject=&tryout_id=&author_id=&cari=&halaman=&per_halaman=
 const listQuestions = handler(async (req, res) => {
   const f = parseListQuery(req.query, model.QUESTION_SORT);
@@ -263,6 +271,7 @@ const listQuestions = handler(async (req, res) => {
       ? normalizeStatus(req.query.status, ['draft', 'review', 'approved', 'published', 'rejected']) : undefined,
     subject: v.str(req.query.subject, 'subject', { max: 100 }) || undefined,
     tryoutId: req.query.tryout_id !== undefined ? v.int(req.query.tryout_id, 'tryout_id', { min: 1 }) : undefined,
+    subtestId: req.query.subtest_id !== undefined ? v.int(req.query.subtest_id, 'subtest_id', { min: 1 }) : undefined,
     authorId: req.query.author_id !== undefined ? v.int(req.query.author_id, 'author_id', { min: 1 }) : undefined,
   };
   const { rows, total } = await model.listQuestions(f, filter);
@@ -285,6 +294,7 @@ const createQuestion = handler(async (req, res) => {
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }
+  await checkSubtest(q);
   const id = await model.createQuestion(q, req.user.id, status);
   const row = await model.getQuestion(id);
   await logAdminAction(req, 'Buat soal bank soal', 'QUESTION', id, q.subject);
@@ -298,6 +308,7 @@ const updateQuestion = handler(async (req, res) => {
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }
+  await checkSubtest(q);
   if (!(await model.updateQuestion(id, q))) throw notFound('Soal');
   const row = await model.getQuestion(id);
   await logAdminAction(req, 'Ubah soal bank soal', 'QUESTION', id, q.subject);
@@ -346,6 +357,10 @@ const setTryoutStatus = handler(async (req, res) => {
   const reason = v.str(req.body.reason, 'reason', { max: 5000 });
   if (status === 'rejected' && !reason) throw v.bad('reason wajib diisi saat menolak tryout');
   if (!(await model.getTryoutDetail(id))) throw notFound('Tryout');
+  if (status === 'published') {
+    const problems = await model.publishProblems(id);
+    if (problems.length) throw v.bad(`Tryout belum bisa diterbitkan: ${problems.join('; ')}`, 409);
+  }
   await model.setTryoutStatus(id, status, reason);
   const t = await model.getTryoutDetail(id);
   await logAdminAction(req, `Ubah status tryout menjadi ${status}`, 'TRYOUT', id, t.title, reason);
@@ -410,6 +425,25 @@ const deleteSubtest = handler(async (req, res) => {
   if (!sub || sub.tryout_id !== tryoutId) throw notFound('Subtes');
   await model.deleteSubtest(subId);
   res.json({ success: true, message: 'Subtes dihapus', data: { id: subId } });
+});
+
+// PUT /api/admin/tryouts/:id/subtests/:subtestId/questions   body: { "question_ids": [12, 15, 9] }
+// Mengganti isi subtes. Urutan di daftar = nomor soal. Soal yang dibuang kembali ke bank soal.
+const setSubtestQuestions = handler(async (req, res) => {
+  const tryoutId = v.id(req.params.id);
+  const subtestId = v.id(req.params.subtestId, 'subtest_id');
+  const sub = await model.getSubtest(subtestId);
+  if (!sub || sub.tryout_id !== tryoutId) throw notFound('Subtes');
+  const raw = req.body.question_ids;
+  if (!Array.isArray(raw)) throw v.bad('question_ids harus array berisi id soal');
+  if (raw.length > 500) throw v.bad('question_ids maksimal 500 soal');
+  const ids = raw.map((x) => Number(x));
+  if (ids.some((x) => !Number.isInteger(x) || x <= 0)) throw v.bad('question_ids harus array berisi id soal');
+  if (new Set(ids).size !== ids.length) throw v.bad('question_ids tidak boleh berisi id yang sama dua kali');
+  const r = await model.setSubtestQuestions(tryoutId, subtestId, ids);
+  if (r.error) throw v.bad(r.error, r.conflict ? 409 : 400);
+  await logAdminAction(req, 'Susun soal subtes', 'TRYOUT', tryoutId, sub.name, `subtest_id=${subtestId}; soal=${ids.length}`);
+  res.json({ success: true, message: 'Soal subtes diperbarui', data: { tryout_id: tryoutId, subtest_id: subtestId, question_ids: ids } });
 });
 
 /* ================= 5. JADWAL ================= */
@@ -694,7 +728,7 @@ module.exports = {
   getStudentDetail, createStudent, updateStudent, deleteStudent,
   listQuestions, getQuestion, createQuestion, updateQuestion, deleteQuestion, setQuestionStatus,
   getTryoutDetail, setTryoutStatus, requestWithdrawal,
-  listSubtests, createSubtest, updateSubtest, deleteSubtest,
+  listSubtests, createSubtest, updateSubtest, deleteSubtest, setSubtestQuestions,
   listSchedules, getSchedule, createSchedule, updateSchedule, deleteSchedule,
   listSchedulesByMentor, checkConflicts,
   setMaterialStatus,
