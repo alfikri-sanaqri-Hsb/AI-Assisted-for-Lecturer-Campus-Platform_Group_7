@@ -55,3 +55,8 @@ android/local.properties
 android/build/
 package-lock.json
 
+
+android/key.properties
+android/*.jks
+android/*.keystore
+

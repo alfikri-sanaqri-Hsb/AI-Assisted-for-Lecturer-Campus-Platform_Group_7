@@ -9,7 +9,7 @@ class SahabatBelajarApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Sahabat Belajar',
+      title: 'Sahabat Alfary',
       home: LoginScreen(), 
     );
   }

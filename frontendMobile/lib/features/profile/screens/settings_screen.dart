@@ -186,7 +186,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _SettingsTile(
                 icon: LucideIcons.info,
                 title: 'Tentang aplikasi',
-                subtitle: 'Versi, kebijakan, dan informasi Sahabat Belajar',
+                subtitle: 'Versi, kebijakan, dan informasi Sahabat Alfary',
                 onTap: () => _open(const AboutScreen()),
               ),
             ],
@@ -198,7 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             label: Text('Keluar dari akun', style: DS.button.copyWith(color: DS.danger)),
           ),
           const SizedBox(height: 12),
-          Center(child: Text('Sahabat Belajar • Belajar lebih terarah', style: DS.caption)),
+          Center(child: Text('Sahabat Alfary • Belajar lebih terarah', style: DS.caption)),
         ],
       ),
     );
