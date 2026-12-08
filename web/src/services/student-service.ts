@@ -1,7 +1,24 @@
 import { studentRepository } from "@/repositories";
-import type { Student, StudentStatus } from "@/types";
+import type {
+  PaginatedResult,
+  Student,
+  StudentListItem,
+  StudentPageQuery,
+  StudentStatus,
+} from "@/types";
 
 export class StudentService {
+  supportsStudentPagination(): boolean {
+    return typeof studentRepository.getPage === "function";
+  }
+
+  async getStudentPage(
+    query: StudentPageQuery,
+  ): Promise<PaginatedResult<StudentListItem> | null> {
+    if (!studentRepository.getPage) return null;
+    return studentRepository.getPage(query);
+  }
+
   /**
    * Mengambil semua siswa (Kewenangan Admin).
    */

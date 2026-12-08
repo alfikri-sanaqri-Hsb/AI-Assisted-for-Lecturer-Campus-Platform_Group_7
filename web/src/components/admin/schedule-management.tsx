@@ -9,6 +9,7 @@ import type { ScheduleItem, Mentor, ScheduleType, ScheduleStatus } from "@/types
 import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 import { ErrorState } from "@/components/ui/async-state";
 import { formatDateId } from "@/lib/format";
+import { isApiDomain } from "@/config/data-source";
 import {
   SCHEDULE_CLOSE_TIME,
   SCHEDULE_OPEN_TIME,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/validation/schedule";
 
 export function AdminScheduleManagement() {
+  const scheduleApiReadOnly = isApiDomain("schedules");
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [mentors, setMentors] = useState<Mentor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -278,11 +280,13 @@ export function AdminScheduleManagement() {
         </div>
       </div>
 
+      {scheduleApiReadOnly && <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Jadwal API ditampilkan sebagai baca-saja sampai method perubahan dan kontrak konflik jadwal dikonfirmasi.</p>}
       <DataTable<ScheduleItem>
         title="Jadwal Akademik & Mentoring Sahabat Alfary"
         description="Atur jadwal kelas daring, sesi konsultasi bimbingan, briefing mentor, dan waktu simulasi tryout nasional."
         columns={columns}
         data={schedules}
+        mode={scheduleApiReadOnly ? "controlled" : "local"}
         searchPlaceholder="Cari nama agenda, mentor, atau tanggal..."
         searchKeys={["title", "mentorName", "date", "platform", "notes"]}
         filters={[
@@ -308,10 +312,10 @@ export function AdminScheduleManagement() {
           },
         ]}
         formFields={formFields}
-        onItemCreate={handleCreate}
-        onItemUpdate={handleUpdate}
-        onItemDelete={handleDelete}
-        capabilities={{ delete: true }}
+        onItemCreate={scheduleApiReadOnly ? undefined : handleCreate}
+        onItemUpdate={scheduleApiReadOnly ? undefined : handleUpdate}
+        onItemDelete={scheduleApiReadOnly ? undefined : handleDelete}
+        capabilities={scheduleApiReadOnly ? { create: false, edit: false, delete: false, export: false } : { delete: true }}
         fieldLabels={{
           title: "Nama Agenda",
           type: "Tipe Agenda",

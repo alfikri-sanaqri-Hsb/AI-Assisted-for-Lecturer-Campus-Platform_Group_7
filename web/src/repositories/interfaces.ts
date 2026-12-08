@@ -10,10 +10,15 @@ import type {
   MentorProfile,
   AuditLog,
   ContentStatus,
+  PaginatedResult,
+  PaginationQuery,
+  StudentListItem,
+  StudentPageQuery,
 } from "@/types";
 
 export interface IStudentRepository {
   getAll(): Promise<Student[]>;
+  getPage?(query?: StudentPageQuery): Promise<PaginatedResult<StudentListItem>>;
   getById(id: string): Promise<Student | null>;
   getByMentorId(mentorId: string): Promise<Student[]>;
   create(data: Omit<Student, "id" | "joinedAt">): Promise<Student>;
@@ -23,6 +28,7 @@ export interface IStudentRepository {
 
 export interface IMentorRepository {
   getAll(): Promise<Mentor[]>;
+  getPage?(query?: PaginationQuery): Promise<PaginatedResult<Mentor>>;
   getById(id: string): Promise<Mentor | null>;
   create(data: Omit<Mentor, "id" | "joinedAt">): Promise<Mentor>;
   update(id: string, data: Partial<Mentor>): Promise<Mentor>;
@@ -32,6 +38,7 @@ export interface IMentorRepository {
 
 export interface IMaterialRepository {
   getAll(): Promise<LearningMaterial[]>;
+  getPage?(query?: PaginationQuery): Promise<PaginatedResult<LearningMaterial>>;
   getById(id: string): Promise<LearningMaterial | null>;
   getByAuthorId(authorId: string): Promise<LearningMaterial[]>;
   create(data: Omit<LearningMaterial, "id" | "history" | "createdAt" | "updatedAt">): Promise<LearningMaterial>;
@@ -47,6 +54,7 @@ export interface IMaterialRepository {
 
 export interface IQuestionBankRepository {
   getAll(): Promise<QuestionBankItem[]>;
+  getPage?(query?: PaginationQuery): Promise<PaginatedResult<QuestionBankItem>>;
   getById(id: string): Promise<QuestionBankItem | null>;
   getByAuthorId(authorId: string): Promise<QuestionBankItem[]>;
   create(data: Omit<QuestionBankItem, "id" | "history" | "createdAt" | "updatedAt">): Promise<QuestionBankItem>;
@@ -78,6 +86,7 @@ export interface ITryoutRepository {
 
 export interface IScheduleRepository {
   getAll(): Promise<ScheduleItem[]>;
+  getPage?(query?: PaginationQuery): Promise<PaginatedResult<ScheduleItem>>;
   getById(id: string): Promise<ScheduleItem | null>;
   getByMentorId(mentorId: string): Promise<ScheduleItem[]>;
   create(data: Omit<ScheduleItem, "id" | "createdAt">): Promise<ScheduleItem>;
@@ -95,5 +104,6 @@ export interface ISettingsRepository {
 
 export interface IAuditRepository {
   getAll(): Promise<AuditLog[]>;
+  getPage?(query?: PaginationQuery): Promise<PaginatedResult<AuditLog>>;
   log(entry: Omit<AuditLog, "id" | "timestamp">): Promise<AuditLog>;
 }

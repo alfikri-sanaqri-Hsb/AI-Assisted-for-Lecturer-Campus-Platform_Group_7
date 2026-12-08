@@ -20,6 +20,12 @@ export interface UnifiedReviewItem {
   details?: Record<string, string | number | boolean>;
 }
 
+export function materialReviewSummary(summary: unknown, content: unknown): string {
+  if (typeof summary === "string" && summary.trim() !== "") return summary;
+  if (typeof content === "string") return content.slice(0, 100);
+  return "Ringkasan materi belum tersedia.";
+}
+
 export class ContentReviewService {
   /**
    * Mengumpulkan semua konten akademik dari materi, bank soal, dan paket tryout
@@ -44,7 +50,7 @@ export class ContentReviewService {
         author: m.authorName,
         submissionDate: m.updatedAt,
         status: m.status,
-        summary: m.summary || m.content.slice(0, 100),
+        summary: materialReviewSummary(m.summary, m.content),
         rejectionReason: m.rejectionReason,
         history: m.history,
         details: {

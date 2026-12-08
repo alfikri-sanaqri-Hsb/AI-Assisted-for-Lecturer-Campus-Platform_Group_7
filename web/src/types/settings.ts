@@ -18,6 +18,6 @@ export interface MentorProfile {
   subject: string;
   bio: string;
   availabilityNotes: string;
-  rating: number;
-  totalStudentsAssisted: number;
+  rating: number | null;
+  totalStudentsAssisted: number | null;
 }

@@ -5,15 +5,20 @@ import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
-import { ErrorState } from "@/components/ui/async-state";
+import { ActionAlert, ErrorState } from "@/components/ui/async-state";
+import { useActionRunner } from "@/components/ui/use-action-runner";
 import { tryoutService } from "@/services";
+import { MOCK_IDENTITIES } from "@/config/mock-identities";
 import type { TryoutPackage } from "@/types";
 import type { ColumnDef } from "@/components/ui/data-table/types";
+
+const ADMIN_NAME = MOCK_IDENTITIES.admin.name;
 
 export function AdminTryoutManagement() {
   const [tryouts, setTryouts] = useState<TryoutPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { run, isPending, notice, dismiss } = useActionRunner();
 
   // Modal Penolakan
   const [rejectItem, setRejectItem] = useState<TryoutPackage | null>(null);
@@ -38,33 +43,58 @@ export function AdminTryoutManagement() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const handleApprove = async (id: string) => {
-    await tryoutService.approveTryout(id, "Administrator Alfary");
-    loadData();
-  };
+  const handleApprove = (item: TryoutPackage) =>
+    run(
+      item.id,
+      async () => {
+        await tryoutService.approveTryout(item.id, ADMIN_NAME);
+        await loadData();
+      },
+      { successMessage: `Paket "${item.title}" disetujui.` },
+    );
 
-  const handlePublish = async (id: string) => {
-    await tryoutService.publishTryout(id, "Administrator Alfary");
-    loadData();
-  };
+  const handlePublish = (item: TryoutPackage) =>
+    run(
+      item.id,
+      async () => {
+        await tryoutService.publishTryout(item.id, ADMIN_NAME);
+        await loadData();
+      },
+      { successMessage: `Paket "${item.title}" diterbitkan ke jadwal siswa.` },
+    );
 
   const handleConfirmReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectItem || !rejectionReason.trim()) return;
-    await tryoutService.rejectTryout(rejectItem.id, "Administrator Alfary", rejectionReason);
-    setRejectItem(null);
-    setRejectionReason("");
-    loadData();
+    const target = rejectItem;
+    const reason = rejectionReason.trim();
+    const res = await run(
+      target.id,
+      async () => {
+        await tryoutService.rejectTryout(target.id, ADMIN_NAME, reason);
+        await loadData();
+      },
+      { successMessage: `Paket "${target.title}" ditolak dan dikembalikan ke mentor.` },
+    );
+    if (res.ok) {
+      setRejectItem(null);
+      setRejectionReason("");
+    }
   };
 
-  const handleDeactivate = async (id: string) => {
-    await tryoutService.deactivateTryout(
-      id,
-      "Administrator Alfary",
-      "Paket tryout dinonaktifkan sementara dari jadwal aktif simulasi."
+  const handleDeactivate = (item: TryoutPackage) =>
+    run(
+      item.id,
+      async () => {
+        await tryoutService.deactivateTryout(
+          item.id,
+          ADMIN_NAME,
+          "Paket tryout dinonaktifkan sementara dari jadwal aktif simulasi.",
+        );
+        await loadData();
+      },
+      { successMessage: `Paket "${item.title}" dinonaktifkan.` },
     );
-    loadData();
-  };
 
   const columns: ColumnDef<TryoutPackage>[] = [
     {
@@ -128,6 +158,9 @@ export function AdminTryoutManagement() {
 
   return (
     <>
+      {notice && (
+        <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} />
+      )}
       <DataTable<TryoutPackage>
         title="Pengelolaan & Publikasi Paket TryOut SNBT"
         description="Periksa komposisi paket simulasi, bobot subtes, setujui permohonan penerbitan, atau tangani permohonan penarikan paket dari mentor."
@@ -149,68 +182,75 @@ export function AdminTryoutManagement() {
           },
         ]}
         capabilities={{ delete: false }}
-        customRowActions={(item) => (
-          <div className="flex items-center gap-1 mr-1">
-            {/* Tombol Lihat Komposisi Subtes */}
-            <button
-              type="button"
-              onClick={() => setViewItem(item)}
-              title="Lihat Komposisi Subtes & Rincian"
-              className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
-            >
-              <Icon name="eye" className="size-4" />
-            </button>
-
-            {/* Aksi Verifikasi untuk Admin */}
-            {item.status === "SUBMITTED" && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleApprove(item.id)}
-                  title="Setujui Paket"
-                  className="grid size-8 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors"
-                >
-                  <Icon name="check" className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRejectItem(item);
-                    setRejectionReason("");
-                  }}
-                  title="Tolak Paket dengan Alasan"
-                  className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                >
-                  <Icon name="close" className="size-4" />
-                </button>
-              </>
-            )}
-
-            {item.status === "APPROVED" && (
+        customRowActions={(item) => {
+          const busy = isPending(item.id);
+          return (
+            <div className="flex items-center gap-1 mr-1">
+              {/* Tombol Lihat Komposisi Subtes */}
               <button
                 type="button"
-                onClick={() => handlePublish(item.id)}
-                title="Terbitkan ke Jadwal Siswa"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors"
+                onClick={() => setViewItem(item)}
+                title="Lihat Komposisi Subtes & Rincian"
+                className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
               >
-                <Icon name="check" className="size-3.5" />
-                <span>Terbitkan</span>
+                <Icon name="eye" className="size-4" />
               </button>
-            )}
 
-            {item.status === "PUBLISHED" && (
-              <button
-                type="button"
-                onClick={() => handleDeactivate(item.id)}
-                title="Nonaktifkan Paket (Tanpa Mengubah Isi Asli)"
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors"
-              >
-                <Icon name="trash" className="size-3" />
-                <span>Nonaktifkan</span>
-              </button>
-            )}
-          </div>
-        )}
+              {/* Aksi Verifikasi untuk Admin */}
+              {item.status === "SUBMITTED" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleApprove(item)}
+                    disabled={busy}
+                    title="Setujui Paket"
+                    className="grid size-8 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-50"
+                  >
+                    <Icon name="check" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRejectItem(item);
+                      setRejectionReason("");
+                    }}
+                    disabled={busy}
+                    title="Tolak Paket dengan Alasan"
+                    className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                  >
+                    <Icon name="close" className="size-4" />
+                  </button>
+                </>
+              )}
+
+              {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED") && (
+                <button
+                  type="button"
+                  onClick={() => void handlePublish(item)}
+                  disabled={busy}
+                  title="Terbitkan ke Jadwal Siswa"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:opacity-50"
+                >
+                  <Icon name="check" className="size-3.5" />
+                  <span>Terbitkan</span>
+                </button>
+              )}
+
+              {item.status === "PUBLISHED" && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeactivate(item)}
+                  disabled={busy}
+                  title="Nonaktifkan Paket (Tanpa Mengubah Isi Asli)"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:opacity-50"
+                >
+                  <Icon name="trash" className="size-3" />
+                  <span>Nonaktifkan</span>
+                </button>
+              )}
+            </div>
+          );
+        }}
         exportFileName="paket-tryout-admin"
       />
 
@@ -231,7 +271,7 @@ export function AdminTryoutManagement() {
                 <button
                   type="button"
                   onClick={() => {
-                    handleDeactivate(viewItem.id);
+                    void handleDeactivate(viewItem);
                     setViewItem(null);
                   }}
                   className="mt-2 rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1 font-semibold text-white transition-colors"

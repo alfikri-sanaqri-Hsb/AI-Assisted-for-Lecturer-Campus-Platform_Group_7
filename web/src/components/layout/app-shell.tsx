@@ -5,7 +5,8 @@ import { NavLink } from "@/components/layout/nav-link";
 import { NAV_BY_ROLE, type NavItem } from "@/lib/navigation";
 import { ROLE_META, type Role } from "@/lib/roles";
 import { LogoutButton } from "@/components/auth/logout-button";
-import { isApiDomain } from "@/config/data-source";
+import { SessionIdentity } from "@/components/auth/session-identity";
+import { DATA_SOURCE_MODE, isApiDomain } from "@/config/data-source";
 
 const navBase =
   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150";
@@ -138,6 +139,11 @@ export function AppShell({
           </Link>
           )}
         </div>
+        {realAuth ? (
+          <div className="border-t border-line/80 p-3">
+            <LogoutButton />
+          </div>
+        ) : null}
       </aside>
 
       <div className="app-main lg:pl-72">
@@ -150,23 +156,40 @@ export function AppShell({
             <span className="sr-only">Buka menu navigasi</span>
           </label>
 
-          <div className="mr-auto">
+          <div className="mr-auto flex items-center gap-2.5">
             <p className="text-sm font-semibold sm:text-base text-ink">
               {meta.panelTitle}
             </p>
+            <span
+              className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold border ${
+                DATA_SOURCE_MODE === "api"
+                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                  : "bg-amber-50 text-amber-700 border-amber-200"
+              }`}
+            >
+              <span
+                className={`size-1.5 rounded-full ${
+                  "bg-amber-500"
+                }`}
+              />
+              {DATA_SOURCE_MODE === "api" ? "API dipilih · belum diverifikasi" : "Data demo"}
+            </span>
           </div>
 
           {/* Pencarian visual header */}
           <div className="hidden w-72 md:block lg:w-80">
-            <label className="relative block">
-              <span className="sr-only">Pencarian global</span>
+            <label
+              className="relative block"
+              title="Pencarian global segera tersedia; gunakan pencarian pada masing-masing tabel"
+            >
+              <span className="sr-only">Pencarian global (segera tersedia)</span>
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted">
                 <Icon name="search" className="size-4" />
               </span>
               <input
                 type="search"
                 disabled
-                placeholder="Cari siswa, materi, soal..."
+                placeholder="Pencarian global (segera hadir)"
                 className="h-10 w-full cursor-not-allowed rounded-xl border border-line bg-white/60 pl-9 pr-3 text-sm placeholder:text-muted/70 backdrop-blur-xs"
               />
             </label>
@@ -182,20 +205,7 @@ export function AppShell({
             <Icon name="bell" />
           </button>
 
-          {/* Profil */}
-          <div className="flex items-center gap-3 border-l border-line/80 pl-3 sm:pl-4">
-            <span
-              aria-hidden="true"
-              className="grid size-10 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700 ring-2 ring-brand-500/20"
-            >
-              {meta.sampleUser.initials}
-            </span>
-            <div className="hidden leading-tight sm:block">
-              <p className="text-sm font-semibold text-ink">{meta.sampleUser.name}</p>
-              <p className="text-xs text-muted">{meta.sampleUser.roleNote}</p>
-            </div>
-            {realAuth ? <LogoutButton /> : null}
-          </div>
+          <SessionIdentity role={role} />
         </header>
 
         <main

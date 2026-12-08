@@ -11,7 +11,6 @@ import type { Role } from "@/lib/roles";
 type SessionState = Role | "none" | "loading";
 
 // Sesi hanya berubah lewat login/logout yang selalu diikuti navigasi, jadi tidak ada event untuk disubscribe.
-const subscribeNever = () => () => {};
 const readSessionState = (): SessionState => sessionStore.get()?.role ?? "none";
 const readServerState = (): SessionState => "loading";
 
@@ -22,7 +21,7 @@ const readServerState = (): SessionState => "loading";
 export function AuthGuard({ role, children }: { role: Role; children: ReactNode }) {
   const router = useRouter();
   const enabled = isApiDomain("auth");
-  const state = useSyncExternalStore(subscribeNever, readSessionState, readServerState);
+  const state = useSyncExternalStore(sessionStore.subscribe, readSessionState, readServerState);
 
   const decision =
     enabled && state !== "loading"

@@ -1,3 +1,5 @@
+import type { PaginationQuery } from "./pagination";
+
 export type StudentStatus = "Aktif" | "Nonaktif" | "Menunggu Aktivasi";
 
 export interface Student {
@@ -12,6 +14,33 @@ export interface Student {
   status: StudentStatus;
   tryoutCount: number;
   avgScore: number;
+  joinedAt: string;
+  assignedMentorId?: string;
+  assignedMentorName?: string;
+  lastActive?: string;
+  notes?: string;
+}
+
+export type StudentPageSort = "terbaru" | "nama" | "email" | "tryout" | "skor";
+
+export type StudentPageQuery = Omit<PaginationQuery, "sort"> & {
+  sort?: StudentPageSort;
+};
+
+export interface StudentListItem {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  grade?: string | null;
+  school?: string | null;
+  university?: string | null;
+  targetMajor?: string | null;
+  targetCampus?: string | null;
+  targetLabel?: string | null;
+  status: StudentStatus;
+  tryoutCount: number;
+  avgScore: number | null;
   joinedAt: string;
   assignedMentorId?: string;
   assignedMentorName?: string;

@@ -7,3 +7,4 @@ export * from "./schedule-service";
 export * from "./content-review-service";
 export * from "./settings-service";
 export * from "./dashboard-service";
+export * from "./admin-dashboard-contract";

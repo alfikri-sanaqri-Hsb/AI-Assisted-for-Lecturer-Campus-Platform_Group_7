@@ -14,11 +14,11 @@ export interface Mentor {
   phone: string;
   subject: string;
   status: MentorStatus;
-  assignedStudentsCount: number;
-  materialsCount: number;
-  questionsCount: number;
-  tryoutsCount: number;
-  rating: number;
+  assignedStudentsCount: number | null;
+  materialsCount: number | null;
+  questionsCount: number | null;
+  tryoutsCount: number | null;
+  rating: number | null;
   joinedAt: string;
   bio?: string;
   permissions: MentorPermissions;

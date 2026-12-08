@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Icon } from "@/components/ui/icon";
 import { settingsService } from "@/services";
+import { formatDateTimeId } from "@/lib/format";
 import type { AdminSettings, AuditLog } from "@/types";
 import { ErrorState } from "@/components/ui/async-state";
 
@@ -203,7 +204,7 @@ export function AdminSettingsHub() {
                   <span className="font-semibold text-brand-700">
                     {log.actorName} ({log.actorRole})
                   </span>
-                  <span>{log.timestamp}</span>
+                  <span>{formatDateTimeId(log.timestamp)}</span>
                 </div>
                 <p className="font-bold text-ink mt-0.5">{log.action}: <span className="font-medium text-slate-700">{log.targetTitle}</span></p>
                 <p className="text-muted mt-0.5">{log.details}</p>

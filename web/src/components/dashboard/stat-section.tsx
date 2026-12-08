@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 export type StatItem = {
   id: string;
   label: string;
-  value: number;
+  value: number | null;
   hint: string;
   icon: IconName;
 };
@@ -17,7 +17,7 @@ function StatCard({ stat }: { stat: StatItem }) {
         <div>
           <p className="text-sm font-medium text-muted">{stat.label}</p>
           <p className="mt-2 text-3xl font-bold tracking-tight text-ink tabular-nums">
-            {numberFormat.format(stat.value)}
+            {stat.value === null ? "Belum tersedia" : numberFormat.format(stat.value)}
           </p>
         </div>
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-500 border border-brand-100/60 shadow-xs transition-colors group-hover:bg-brand-500 group-hover:text-white">
@@ -44,9 +44,7 @@ export function StatSection({
         <h2 id={id} className="text-lg font-bold text-ink">
           {title}
         </h2>
-        <span className="rounded-full border border-amber-200/80 bg-amber-50/90 px-3 py-1 text-xs font-semibold text-amber-800 backdrop-blur-xs">
-          Data ilustrasi
-        </span>
+
       </div>
       <p className="mt-1 text-sm text-muted">
         Ringkasan indikator performa utama platform persiapan UTBK-SNBT Sahabat Alfary.

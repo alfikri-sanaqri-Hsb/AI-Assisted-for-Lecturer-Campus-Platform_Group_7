@@ -1,4 +1,5 @@
 import { tryoutRepository } from "@/repositories";
+import { isApiDomain } from "@/config/data-source";
 import type { TryoutPackage } from "@/types";
 
 export class TryoutService {
@@ -44,7 +45,7 @@ export class TryoutService {
     const existing = await tryoutRepository.getById(id);
     if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
 
-    if (existing.authorId !== mentorId) {
+    if (!isApiDomain("tryouts") && existing.authorId !== mentorId) {
       throw new Error("Akses Ditolak: Anda hanya berwenang mengedit paket yang Anda susun.");
     }
 
@@ -61,7 +62,7 @@ export class TryoutService {
   async requestWithdrawal(id: string, mentorId: string, reason: string): Promise<TryoutPackage> {
     const existing = await tryoutRepository.getById(id);
     if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
-    if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket ini.");
+    if (!isApiDomain("tryouts") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket ini.");
     if (!reason || reason.trim() === "") throw new Error("Alasan permohonan penarikan paket wajib diisi.");
 
     return tryoutRepository.requestWithdrawal(id, reason);
@@ -73,7 +74,7 @@ export class TryoutService {
   async submitForReview(id: string, mentorName: string, mentorId: string): Promise<TryoutPackage> {
     const existing = await tryoutRepository.getById(id);
     if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
-    if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket.");
+    if (!isApiDomain("tryouts") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket.");
 
     return tryoutRepository.updateStatus(
       id,
@@ -136,11 +137,14 @@ export class TryoutService {
    * Menghapus paket (Hanya diperbolehkan untuk draf atau paket ditolak).
    */
   async deleteTryout(id: string, requesterRole: "admin" | "mentor", mentorId?: string): Promise<boolean> {
+    if (requesterRole === "admin") {
+      throw new Error("Akses Ditolak: Admin mengelola status paket melalui kurasi; penghapusan permanen tidak diizinkan.");
+    }
     const existing = await tryoutRepository.getById(id);
     if (!existing) return false;
 
     if (requesterRole === "mentor") {
-      if (existing.authorId !== mentorId) {
+      if (!isApiDomain("tryouts") && existing.authorId !== mentorId) {
         throw new Error("Akses Ditolak: Hanya boleh menghapus paket buatan sendiri.");
       }
       if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {

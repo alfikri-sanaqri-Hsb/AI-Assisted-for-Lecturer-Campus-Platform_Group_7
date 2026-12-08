@@ -15,6 +15,7 @@ import {
   type ContentReviewItem,
 } from "@/data/mock/management-data";
 import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
+import { formatRating } from "@/lib/format";
 
 export type AdminManagementTab = "students" | "mentors" | "materials" | "reviews";
 
@@ -158,7 +159,7 @@ export function AdminManagementSection({
       sortable: true,
       render: (row) => (
         <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200/60 text-xs">
-          ⭐ {row.rating.toFixed(1)}
+          ⭐ {formatRating(row.rating)}
         </span>
       ),
     },

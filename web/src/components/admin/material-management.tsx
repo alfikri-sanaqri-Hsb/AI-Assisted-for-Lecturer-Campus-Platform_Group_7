@@ -5,19 +5,28 @@ import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
-import { ErrorState } from "@/components/ui/async-state";
+import { ActionAlert, ErrorState, LoadingState } from "@/components/ui/async-state";
+import { useActionRunner } from "@/components/ui/use-action-runner";
 import { materialService } from "@/services";
-import type { LearningMaterial } from "@/types";
-import type { ColumnDef } from "@/components/ui/data-table/types";
+import { formatDateTimeId } from "@/lib/format";
+import { MOCK_IDENTITIES } from "@/config/mock-identities";
+import type { ContentStatus, LearningMaterial, MaterialFormat } from "@/types";
+import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
+
+const ADMIN_NAME = MOCK_IDENTITIES.admin.name;
 
 export function AdminMaterialManagement() {
   const [materials, setMaterials] = useState<LearningMaterial[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { run, isPending, notice, dismiss } = useActionRunner();
 
   // Modal Penolakan / Revisi
   const [rejectItem, setRejectItem] = useState<LearningMaterial | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
+
+  // Modal Detail Isi Materi
+  const [viewItem, setViewItem] = useState<LearningMaterial | null>(null);
 
   // Modal Riwayat Audit
   const [historyItem, setHistoryItem] = useState<LearningMaterial | null>(null);
@@ -38,32 +47,122 @@ export function AdminMaterialManagement() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const handleApprove = async (id: string) => {
-    await materialService.approveMaterial(id, "Administrator Alfary");
-    loadData();
-  };
+  const handleApprove = (item: LearningMaterial) =>
+    run(
+      item.id,
+      async () => {
+        await materialService.approveMaterial(item.id, ADMIN_NAME);
+        await loadData();
+      },
+      { successMessage: `Materi "${item.title}" disetujui.` },
+    );
 
-  const handlePublish = async (id: string) => {
-    await materialService.publishMaterial(id, "Administrator Alfary");
-    loadData();
-  };
+  const handlePublish = (item: LearningMaterial) =>
+    run(
+      item.id,
+      async () => {
+        await materialService.publishMaterial(item.id, ADMIN_NAME);
+        await loadData();
+      },
+      { successMessage: `Materi "${item.title}" diterbitkan ke siswa.` },
+    );
 
   const handleConfirmReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectItem || !rejectionReason.trim()) return;
-    await materialService.rejectMaterial(rejectItem.id, "Administrator Alfary", rejectionReason);
-    setRejectItem(null);
-    setRejectionReason("");
-    loadData();
+    const target = rejectItem;
+    const reason = rejectionReason.trim();
+    const res = await run(
+      target.id,
+      async () => {
+        await materialService.rejectMaterial(target.id, ADMIN_NAME, reason);
+        await loadData();
+      },
+      { successMessage: `Materi "${target.title}" ditolak dan dikembalikan ke mentor.` },
+    );
+    if (res.ok) {
+      setRejectItem(null);
+      setRejectionReason("");
+    }
   };
 
-  const handleDeactivate = async (id: string) => {
-    await materialService.deactivateMaterial(
-      id,
-      "Administrator Alfary",
-      "Dinonaktifkan sementara oleh Admin untuk peninjauan materi berkala."
+  const handleDeactivate = (item: LearningMaterial) =>
+    run(
+      item.id,
+      async () => {
+        await materialService.deactivateMaterial(
+          item.id,
+          ADMIN_NAME,
+          "Dinonaktifkan sementara oleh Admin untuk peninjauan materi berkala.",
+        );
+        await loadData();
+      },
+      { successMessage: `Materi "${item.title}" dinonaktifkan.` },
     );
-    loadData();
+
+  const materialFormFields: FormField[] = [
+    { name: "title", label: "Judul Materi", type: "text", required: true, placeholder: "Contoh: Konsep Dasar Penalaran Deduktif" },
+    {
+      name: "subtest",
+      label: "Mata Uji Subtes",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Penalaran Umum (PU)", value: "Penalaran Umum (PU)" },
+        { label: "Pengetahuan Kuantitatif (PK)", value: "Pengetahuan Kuantitatif (PK)" },
+        { label: "Pemahaman Bacaan & Menulis (PBM)", value: "Pemahaman Bacaan & Menulis (PBM)" },
+        { label: "Pengetahuan & Pemahaman Umum (PPU)", value: "Pengetahuan & Pemahaman Umum (PPU)" },
+        { label: "Literasi Bahasa Indonesia", value: "Literasi Bahasa Indonesia" },
+        { label: "Literasi Bahasa Inggris", value: "Literasi Bahasa Inggris" },
+        { label: "Penalaran Matematika (PM)", value: "Penalaran Matematika (PM)" },
+      ],
+      defaultValue: "Penalaran Umum (PU)",
+    },
+    {
+      name: "format",
+      label: "Format Modul",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Modul Ringkasan", value: "Modul Ringkasan" },
+        { label: "Paket Latihan Soal", value: "Paket Latihan Soal" },
+        { label: "Pembahasan Video", value: "Pembahasan Video" },
+        { label: "E-Book Teori", value: "E-Book Teori" },
+      ],
+      defaultValue: "Modul Ringkasan",
+    },
+    { name: "summary", label: "Ringkasan Singkat", type: "textarea", required: true, placeholder: "Deskripsi singkat cakupan materi..." },
+    { name: "content", label: "Isi / Naskah Materi (atau tautan)", type: "textarea", required: true, placeholder: "Tuliskan isi materi atau ringkasan pembelajaran..." },
+    {
+      name: "status",
+      label: "Status Awal",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Simpan sebagai Draf (DRAFT)", value: "DRAFT" },
+        { label: "Langsung Terbitkan (PUBLISHED)", value: "PUBLISHED" },
+      ],
+      defaultValue: "DRAFT",
+    },
+  ];
+
+  const handleCreateMaterial = async (values: Record<string, string | number>) => {
+    await materialService.createMaterial(
+      {
+        title: String(values.title),
+        subtest: String(values.subtest),
+        format: (values.format as MaterialFormat) || "Modul Ringkasan",
+        summary: String(values.summary),
+        content: String(values.content),
+        authorId: MOCK_IDENTITIES.admin.id,
+        authorName: ADMIN_NAME,
+        status: (values.status as ContentStatus) || "DRAFT",
+        isActive: values.status === "PUBLISHED",
+        totalAccess: 0,
+      },
+      "admin",
+    );
+    await loadData();
   };
 
   const columns: ColumnDef<LearningMaterial>[] = [
@@ -113,20 +212,23 @@ export function AdminMaterialManagement() {
       key: "updatedAt",
       header: "Diperbarui",
       sortable: true,
-      render: (row) => <span className="text-muted text-xs">{row.updatedAt}</span>,
+      render: (row) => <span className="text-muted text-xs">{formatDateTimeId(row.updatedAt)}</span>,
     },
   ];
 
   if (loadError) return <ErrorState message={loadError} onRetry={() => { setLoadError(null); void loadData(); }} />;
   if (loading) {
-    return <div className="p-8 text-center text-sm text-muted">Memuat data materi...</div>;
+    return <LoadingState label="Memuat data materi..." />;
   }
 
   return (
     <>
+      {notice && (
+        <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} />
+      )}
       <DataTable<LearningMaterial>
         title="Kurikulum Materi Pembelajaran Platform"
-        description="Verifikasi naskah materi teori yang diajukan mentor, terbitkan materi yang lolos kurasi, atau nonaktifkan materi terbit tanpa mengubah isi aslinya."
+        description="Tinjau naskah yang diajukan Mentor/Tim Akademik, terbitkan materi yang lolos kurasi, atau nonaktifkan materi terbit."
         columns={columns}
         data={materials}
         searchPlaceholder="Cari judul materi, subtes, atau nama mentor..."
@@ -139,6 +241,7 @@ export function AdminMaterialManagement() {
               { label: "Diterbitkan (PUBLISHED)", value: "PUBLISHED" },
               { label: "Menunggu Verifikasi (SUBMITTED)", value: "SUBMITTED" },
               { label: "Disetujui (APPROVED)", value: "APPROVED" },
+              { label: "Draf (DRAFT)", value: "DRAFT" },
               { label: "Ditolak (REJECTED)", value: "REJECTED" },
               { label: "Dinonaktifkan (DEACTIVATED)", value: "DEACTIVATED" },
             ],
@@ -153,7 +256,9 @@ export function AdminMaterialManagement() {
             ],
           },
         ]}
-        capabilities={{ delete: false }}
+        formFields={materialFormFields}
+        onItemCreate={handleCreateMaterial}
+        capabilities={{ create: false, edit: false, delete: false }}
         fieldLabels={{
           title: "Judul Materi",
           subtest: "Mata Uji Subtes",
@@ -167,70 +272,118 @@ export function AdminMaterialManagement() {
           updatedAt: "Terakhir Diperbarui",
           createdAt: "Tanggal Dibuat",
         }}
-        customRowActions={(item) => (
-          <div className="flex items-center gap-1 mr-1">
-            {/* Tombol Lihat Riwayat Transisi Status */}
-            <button
-              type="button"
-              onClick={() => setHistoryItem(item)}
-              title="Lihat Riwayat Kurasi & Status"
-              className="grid size-8 place-items-center rounded-lg text-muted hover:bg-slate-100 transition-colors"
-            >
-              <Icon name="review" className="size-4" />
-            </button>
-
-            {/* Aksi Verifikasi untuk Admin */}
-            {item.status === "SUBMITTED" && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleApprove(item.id)}
-                  title="Setujui Materi"
-                  className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
-                >
-                  <Icon name="check" className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRejectItem(item);
-                    setRejectionReason("");
-                  }}
-                  title="Tolak dengan Alasan"
-                  className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                >
-                  <Icon name="close" className="size-4" />
-                </button>
-              </>
-            )}
-
-            {item.status === "APPROVED" && (
+        customRowActions={(item) => {
+          const busy = isPending(item.id);
+          return (
+            <div className="flex items-center gap-1 mr-1">
+              {/* Tombol Lihat Isi Materi */}
               <button
                 type="button"
-                onClick={() => handlePublish(item.id)}
-                title="Terbitkan ke Siswa"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors"
+                onClick={() => setViewItem(item)}
+                title="Lihat Isi Materi"
+                className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
               >
-                <Icon name="check" className="size-3.5" />
-                <span>Terbitkan</span>
+                <Icon name="eye" className="size-4" />
               </button>
-            )}
 
-            {item.status === "PUBLISHED" && (
+              {/* Tombol Lihat Riwayat Transisi Status */}
               <button
                 type="button"
-                onClick={() => handleDeactivate(item.id)}
-                title="Nonaktifkan Materi (Tanpa Mengubah Isi Asli)"
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors"
+                onClick={() => setHistoryItem(item)}
+                title="Lihat Riwayat Kurasi & Status"
+                className="grid size-8 place-items-center rounded-lg text-muted hover:bg-slate-100 transition-colors"
               >
-                <Icon name="trash" className="size-3" />
-                <span>Nonaktifkan</span>
+                <Icon name="review" className="size-4" />
               </button>
-            )}
-          </div>
-        )}
+
+              {/* Aksi Verifikasi untuk Admin */}
+              {item.status === "SUBMITTED" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleApprove(item)}
+                    disabled={busy}
+                    title="Setujui Materi"
+                    className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors disabled:opacity-50"
+                  >
+                    <Icon name="check" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRejectItem(item);
+                      setRejectionReason("");
+                    }}
+                    disabled={busy}
+                    title="Tolak dengan Alasan"
+                    className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                  >
+                    <Icon name="close" className="size-4" />
+                  </button>
+                </>
+              )}
+
+              {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
+                <button
+                  type="button"
+                  onClick={() => void handlePublish(item)}
+                  disabled={busy}
+                  title="Terbitkan ke Siswa"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:opacity-50"
+                >
+                  <Icon name="check" className="size-3.5" />
+                  <span>Terbitkan</span>
+                </button>
+              )}
+
+              {item.status === "PUBLISHED" && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeactivate(item)}
+                  disabled={busy}
+                  title="Nonaktifkan Materi (Tanpa Mengubah Isi Asli)"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:opacity-50"
+                >
+                  <Icon name="trash" className="size-3" />
+                  <span>Nonaktifkan</span>
+                </button>
+              )}
+            </div>
+          );
+        }}
         exportFileName="materi-pembelajaran-admin"
       />
+
+      {/* Modal Detail Isi Materi */}
+      <GlassModal
+        isOpen={!!viewItem}
+        onClose={() => setViewItem(null)}
+        title={viewItem?.title || "Detail Materi"}
+        subtitle={`${viewItem?.subtest || ""} • ${viewItem?.format || ""}`}
+        maxWidth="max-w-2xl"
+      >
+        {viewItem && (
+          <div className="space-y-4 text-xs sm:text-sm">
+            <div className="rounded-xl border border-line/70 bg-white/75 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Ringkasan</p>
+              <p className="text-ink leading-relaxed">{viewItem.summary || "-"}</p>
+            </div>
+            <div className="rounded-xl border border-line/70 bg-white/75 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Isi Materi</p>
+              <p className="text-ink leading-relaxed whitespace-pre-wrap">{viewItem.content || "-"}</p>
+            </div>
+            <div className="flex justify-end border-t border-line/60 pt-4">
+              <button
+                type="button"
+                onClick={() => setViewItem(null)}
+                className="rounded-xl bg-brand-500 hover:bg-brand-600 px-5 py-2 text-xs font-semibold text-white shadow-xs"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </GlassModal>
 
       {/* Modal Tolak Materi */}
       <GlassModal
@@ -288,7 +441,7 @@ export function AdminMaterialManagement() {
               <div key={h.id} className="rounded-xl border border-line/60 bg-white/70 p-3 text-xs leading-relaxed">
                 <div className="flex items-center justify-between text-muted text-[11px]">
                   <span className="font-semibold text-brand-700">{h.actorName} ({h.actorRole})</span>
-                  <span>{h.timestamp}</span>
+                  <span>{formatDateTimeId(h.timestamp)}</span>
                 </div>
                 <p className="font-bold text-ink mt-0.5">{h.action}</p>
                 <div className="mt-1 flex items-center gap-2">

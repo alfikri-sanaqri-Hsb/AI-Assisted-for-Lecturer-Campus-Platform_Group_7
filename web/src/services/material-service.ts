@@ -1,4 +1,5 @@
 import { materialRepository } from "@/repositories";
+import { isApiDomain } from "@/config/data-source";
 import type { LearningMaterial } from "@/types";
 
 export class MaterialService {
@@ -24,14 +25,14 @@ export class MaterialService {
   }
 
   /**
-   * Membuat materi pembelajaran baru (Kewenangan Mentor).
+   * Membuat materi pembelajaran baru (Kewenangan Mentor/Tim Akademik).
    */
   async createMaterial(
     data: Omit<LearningMaterial, "id" | "history" | "createdAt" | "updatedAt">,
     requesterRole: "admin" | "mentor"
   ): Promise<LearningMaterial> {
     if (requesterRole !== "mentor") {
-      throw new Error("Akses Ditolak: Pembuatan materi baru merupakan kewenangan Mentor/Tim Akademik.");
+      throw new Error("Akses Ditolak: Materi dibuat oleh Mentor/Tim Akademik; Admin melakukan kurasi dan publikasi.");
     }
     return materialRepository.create(data);
   }
@@ -56,7 +57,7 @@ export class MaterialService {
       throw new Error("Materi tidak ditemukan.");
     }
 
-    if (existing.authorId !== mentorId) {
+    if (!isApiDomain("materials") && existing.authorId !== mentorId) {
       throw new Error("Akses Ditolak: Anda hanya dapat mengedit materi yang Anda susun.");
     }
 
@@ -77,7 +78,7 @@ export class MaterialService {
   ): Promise<LearningMaterial> {
     const existing = await materialRepository.getById(id);
     if (!existing) throw new Error("Materi tidak ditemukan.");
-    if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan pemilik materi.");
+    if (!isApiDomain("materials") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan pemilik materi.");
 
     return materialRepository.updateStatus(
       id,
@@ -154,11 +155,14 @@ export class MaterialService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<boolean> {
+    if (requesterRole === "admin") {
+      throw new Error("Akses Ditolak: Admin menonaktifkan materi melalui kurasi; penghapusan permanen tidak diizinkan.");
+    }
     const existing = await materialRepository.getById(id);
     if (!existing) return false;
 
     if (requesterRole === "mentor") {
-      if (existing.authorId !== mentorId) {
+      if (!isApiDomain("materials") && existing.authorId !== mentorId) {
         throw new Error("Akses Ditolak: Hanya boleh menghapus materi milik sendiri.");
       }
       if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {

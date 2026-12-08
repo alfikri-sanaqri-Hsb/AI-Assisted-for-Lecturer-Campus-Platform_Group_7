@@ -1,92 +1,48 @@
 # Sahabat Alfary Web
 
-Frontend Next.js untuk dashboard Admin dan Mentor Sahabat Alfary. Repository ini
-tidak menyediakan backend, database, autentikasi server, atau endpoint API.
-Lapisan service/repository menjaga UI tetap dapat berjalan dengan mock data dan
-siap ditukar ke API milik tim Backend.
+Frontend Next.js untuk dashboard Admin dan Mentor. Repository ini berisi UI dan adapter; backend, database, dan keberhasilan deploy adalah tanggung jawab repository Backend.
 
 ## Menjalankan frontend
 
 ```powershell
-cd web
 npm install
 npm run dev
 ```
 
-Buka <http://localhost:3000>. Pemeriksaan lokal:
+Buka http://localhost:3000. Pemeriksaan lokal:
 
 ```powershell
 npm run lint
-npx tsc --noEmit
+npx tsc --noEmit --incremental false
 npm run build
 ```
 
-## Mode data
+## Sumber data dan status integrasi
 
-Mode default adalah **mock**. Data simulasi disimpan di `sessionStorage` dan
-diinisialisasi dari `src/repositories/mock/initial-data.ts`.
-
-Untuk memakai API Backend:
+Tanpa konfigurasi API, aplikasi menggunakan data demo dari `src/repositories/mock/initial-data.ts`. Konfigurasi API dibaca saat build:
 
 ```env
-NEXT_PUBLIC_USE_API=true
-NEXT_PUBLIC_API_URL=http://localhost:4000/api
+NEXT_PUBLIC_API_URL=http://localhost:5000/api
+NEXT_PUBLIC_API_DOMAINS=auth,materials,questions,tryouts,schedules
 ```
 
-Jika `NEXT_PUBLIC_USE_API` tidak bernilai `true`, semua repository memakai mock.
-Jangan menambahkan fallback endpoint di komponen; ubah adapter atau kontrak
-secara eksplisit setelah spesifikasi Backend disepakati.
+Hanya domain `auth`, `materials`, `questions`, `tryouts`, dan `schedules` yang saat ini diizinkan memilih adapter API berdasarkan laporan backend yang tersedia. Keberadaan konfigurasi hanya berarti API dipilih; bukan bukti server aktif atau operasi berhasil. UI menampilkan status yang belum terverifikasi.
+
+Domain `students`, `mentors`, `settings`, dan `audit` tetap memakai demo sampai kontrak aktualnya dikonfirmasi. Akibatnya metrik domain tersebut ditampilkan sebagai **Belum tersedia**, dan aksi tulis siswa dinonaktifkan pada mode campuran. Endpoint ringkasan dashboard khusus belum dikonfirmasi; angka ringkasan yang tersedia dihitung dari daftar domain terkait.
+
+URL Railway yang dirujuk dalam laporan backend adalah `https://ai-assisted-for-lecturer-campus-platformgroup7-production.up.railway.app/api`. Deploy setelah perbaikan backend dan migrasi database belum terkonfirmasi. Jangan menganggap URL ini aktif sebelum health check dan uji integrasi.
+
+Sumber dokumentasi backend dan branch yang dilaporkan: [AI-Assisted-for-Lecturer-Campus-Platform_Group_7](https://github.com/alfikri-sanaqri-Hsb/AI-Assisted-for-Lecturer-Campus-Platform_Group_7), branch `main`. Commit `3f20ac2` disebut dalam laporan yang diterima dan belum diverifikasi langsung.
 
 ## Struktur modul
 
 - `src/app/`: routing halaman Admin dan Mentor.
-- `src/components/`: UI page section, form, table, modal, dan state feedback.
-- `src/services/`: aturan penggunaan data dan workflow UI.
-- `src/repositories/`: kontrak repository serta implementasi mock/API.
+- `src/components/`: UI, formulir, tabel, modal, dan umpan balik.
+- `src/services/`: aturan penggunaan data dan alur kerja UI.
+- `src/repositories/`: kontrak repository dan implementasi mock/API.
 - `src/repositories/mock/`: seed data dan penyimpanan simulasi sesi browser.
 - `src/repositories/api/`: adapter HTTP; tidak mengimplementasikan server.
-- `src/types/`: bentuk data domain yang dipakai UI dan adapter.
-- `src/config/`: mode data dan identitas mock yang dapat diganti saat integrasi.
+- `src/config/`: pemilihan sumber data per domain.
+- `docs/`: konteks produk, pemeriksaan kontrak, dan laporan status integrasi.
 
-## Kontrak API yang perlu disepakati
-
-Daftar di bawah mengikuti endpoint yang sudah dirujuk oleh API adapter. Ini
-adalah kebutuhan frontend, bukan klaim bahwa endpoint tersebut sudah tersedia.
-
-| Domain | Method dan path | Kebutuhan respons |
-| --- | --- | --- |
-| Siswa | `GET /students` | `Student[]` |
-| Siswa | `GET /students/:id` | `Student` atau `404` |
-| Siswa | `GET /mentors/:mentorId/students` | `Student[]` |
-| Siswa | `POST /students` | `Student` |
-| Siswa | `PUT /students/:id` | `Student` |
-| Siswa | `DELETE /students/:id` | status sukses tanpa payload wajib |
-| Mentor | `GET/POST /mentors`, `GET/PUT/DELETE /mentors/:id` | `Mentor` atau `Mentor[]` |
-| Mentor | `PATCH /mentors/:id/permissions` | `Mentor` |
-| Materi | `GET/POST /materials`, `GET/PUT/DELETE /materials/:id` | `LearningMaterial` |
-| Materi | `GET /materials?authorId=:id` | `LearningMaterial[]` |
-| Materi | `PATCH /materials/:id/status` | `LearningMaterial` |
-| Soal | `GET/POST /questions`, `GET/PUT/DELETE /questions/:id` | `QuestionBankItem` |
-| Soal | `GET /questions?authorId=:id` | `QuestionBankItem[]` |
-| Soal | `PATCH /questions/:id/status` | `QuestionBankItem` |
-| Tryout | `GET/POST /tryouts`, `GET/PUT/DELETE /tryouts/:id` | `TryoutPackage` |
-| Tryout | `GET /tryouts?authorId=:id` | `TryoutPackage[]` |
-| Tryout | `PATCH /tryouts/:id/status` | `TryoutPackage` |
-| Tryout | `POST /tryouts/:id/request-withdrawal` | `TryoutPackage` |
-| Jadwal | `GET/POST /schedules`, `GET/PUT/DELETE /schedules/:id` | `ScheduleItem` |
-| Jadwal | `GET /mentors/:mentorId/schedules` | `ScheduleItem[]` |
-| Jadwal | `GET /schedules/check-conflicts?...` | `ScheduleItem[]` |
-| Pengaturan | `GET/PUT /settings` | `AdminSettings` |
-| Profil mentor | `GET/PUT /mentors/:mentorId/profile` | `MentorProfile` |
-| Audit | `GET/POST /audit-logs` | `AuditLog` atau `AuditLog[]` |
-
-Sebelum integrasi, tim perlu menyepakati:
-
-1. format error JSON minimal (`message`, `code`, dan optional `details`);
-2. autentikasi browser, credential policy, dan status `401/403`;
-3. pagination, filter, sorting, dan bentuk response list;
-4. aturan soft delete/status serta transition workflow konten;
-5. format tanggal/waktu dan timezone;
-6. aturan ownership mentor terhadap siswa dan konten;
-7. idempotency dan validasi duplicate untuk operasi `POST`;
-8. CORS, base URL per environment, dan batas timeout/retry.
+Lihat `docs/BACKEND_ACTION_REQUIRED.md` untuk kesenjangan yang masih perlu ditangani tim Backend dan `docs/project_context.md` untuk matriks izin produk.

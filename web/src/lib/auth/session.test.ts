@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   SESSION_STORAGE_KEY,
   createSessionStore,
@@ -35,6 +35,12 @@ describe("createSessionStore", () => {
     const store = createSessionStore(memoryStorage().storage);
     expect(store.set(valid)).toBe(true);
     expect(store.get()).toEqual(valid);
+  });
+
+  it("mempertahankan nama profil yang telah disimpan pada sesi", () => {
+    const store = createSessionStore(memoryStorage().storage);
+    store.set({ ...valid, displayName: "Nama Mentor" });
+    expect(store.get()?.displayName).toBe("Nama Mentor");
   });
 
   it("JSON rusak: get null dan storage dibersihkan", () => {
@@ -99,6 +105,15 @@ describe("createSessionStore", () => {
     store.set(valid);
     store.clear();
     expect(map.size).toBe(0);
+  });
+
+  it("memberi tahu pelanggan saat session berubah", () => {
+    const store = createSessionStore(memoryStorage().storage);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.set(valid);
+    store.clear();
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });
 

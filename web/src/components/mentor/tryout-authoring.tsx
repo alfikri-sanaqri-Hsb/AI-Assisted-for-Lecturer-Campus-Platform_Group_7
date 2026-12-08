@@ -7,6 +7,7 @@ import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/async-state";
 import { tryoutService } from "@/services";
+import { isApiDomain } from "@/config/data-source";
 import type { TryoutPackage, ContentStatus } from "@/types";
 import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
@@ -245,7 +246,7 @@ export function MentorTryoutAuthoring() {
             )}
 
             {/* Tombol Ajukan Permohonan Penarikan untuk Paket PUBLISHED */}
-            {item.status === "PUBLISHED" && !item.withdrawalRequested && (
+            {!isApiDomain("tryouts") && item.status === "PUBLISHED" && !item.withdrawalRequested && (
               <button
                 type="button"
                 onClick={() => {

@@ -7,124 +7,120 @@ import {
   scheduleRepository,
   auditRepository,
 } from "@/repositories";
+import { DATA_SOURCE_MODE, isApiDomain, type ApiDomain } from "@/config/data-source";
 import type { AuditLog, ScheduleItem } from "@/types";
 
 export interface AdminDashboardData {
-  totalStudents: number;
-  activeStudents: number;
-  inactiveStudents: number;
-  totalMentors: number;
-  activeMentors: number;
-  pendingReviewsCount: number;
-  publishedContentCount: number;
-  rejectedContentCount: number;
-  totalTryouts: number;
-  upcomingSchedules: ScheduleItem[];
-  recentActivities: AuditLog[];
+  totalStudents: number | null;
+  activeStudents: number | null;
+  inactiveStudents: number | null;
+  totalMentors: number | null;
+  activeMentors: number | null;
+  pendingReviewsCount: number | null;
+  publishedContentCount: number | null;
+  rejectedContentCount: number | null;
+  totalTryouts: number | null;
+  upcomingSchedules: ScheduleItem[] | null;
+  recentActivities: AuditLog[] | null;
 }
 
 export interface MentorDashboardData {
-  assignedStudentsCount: number;
-  ownMaterialsCount: number;
-  ownQuestionsCount: number;
-  ownTryoutsCount: number;
-  pendingReviewCount: number;
-  publishedCount: number;
-  needsRevisionCount: number;
-  upcomingSchedules: ScheduleItem[];
-  recentActivities: AuditLog[];
+  assignedStudentsCount: number | null;
+  ownMaterialsCount: number | null;
+  ownQuestionsCount: number | null;
+  ownTryoutsCount: number | null;
+  pendingReviewCount: number | null;
+  publishedCount: number | null;
+  needsRevisionCount: number | null;
+  upcomingSchedules: ScheduleItem[] | null;
+  recentActivities: AuditLog[] | null;
+}
+
+function domainCanSupplyDashboard(domain: ApiDomain): boolean {
+  return DATA_SOURCE_MODE === "mock" || isApiDomain(domain);
+}
+
+async function readDomain<T>(domain: ApiDomain, read: () => Promise<T>): Promise<T | null> {
+  if (!domainCanSupplyDashboard(domain)) return null;
+  try {
+    return await read();
+  } catch {
+    // Keep the rest of the dashboard useful; unavailable integrations are explicit nulls.
+    return null;
+  }
+}
+
+function summarizeContent(
+  groups: Array<Array<{ status: string }> | null>,
+): { pending: number; published: number; rejected: number } | null {
+  if (groups.some((group) => group === null)) return null;
+  const all = (groups as Array<Array<{ status: string }>>).flat();
+  return {
+    pending: all.filter((item) => item.status === "SUBMITTED").length,
+    published: all.filter((item) => item.status === "PUBLISHED").length,
+    rejected: all.filter((item) => item.status === "REJECTED").length,
+  };
 }
 
 export class DashboardService {
-  /**
-   * Mengambil metrik operasional riil Admin langsung dari repository (bukan angka palsu).
-   */
+  /** Ringkasan dihitung dari repository domain yang tersedia; domain lain tidak dianggap nol. */
   async getAdminDashboardMetrics(): Promise<AdminDashboardData> {
-    const [
-      students,
-      mentors,
-      materials,
-      questions,
-      tryouts,
-      schedules,
-      auditLogs,
-    ] = await Promise.all([
-      studentRepository.getAll(),
-      mentorRepository.getAll(),
-      materialRepository.getAll(),
-      questionBankRepository.getAll(),
-      tryoutRepository.getAll(),
-      scheduleRepository.getAll(),
-      auditRepository.getAll(),
-    ]);
+    const [students, mentors, materials, questions, tryouts, schedules, auditLogs] =
+      await Promise.all([
+        readDomain("students", () => studentRepository.getAll()),
+        readDomain("mentors", () => mentorRepository.getAll()),
+        readDomain("materials", () => materialRepository.getAll()),
+        readDomain("questions", () => questionBankRepository.getAll()),
+        readDomain("tryouts", () => tryoutRepository.getAll()),
+        readDomain("schedules", () => scheduleRepository.getAll()),
+        readDomain("audit", () => auditRepository.getAll()),
+      ]);
 
-    const activeStudents = students.filter((s) => s.status === "Aktif").length;
-    const inactiveStudents = students.filter((s) => s.status !== "Aktif").length;
-    const activeMentors = mentors.filter((m) => m.status === "Aktif").length;
-
-    const allContent = [...materials, ...questions, ...tryouts];
-    const pendingReviewsCount = allContent.filter((c) => c.status === "SUBMITTED").length;
-    const publishedContentCount = allContent.filter((c) => c.status === "PUBLISHED").length;
-    const rejectedContentCount = allContent.filter((c) => c.status === "REJECTED").length;
-
-    const upcomingSchedules = schedules
-      .filter((s) => s.status === "Terjadwal")
-      .slice(0, 5);
+    const content = summarizeContent([materials, questions, tryouts]);
+    const activeStudents = students?.filter((student) => student.status === "Aktif").length ?? null;
+    const inactiveStudents = students?.filter((student) => student.status !== "Aktif").length ?? null;
+    const activeMentors = mentors?.filter((mentor) => mentor.status === "Aktif").length ?? null;
+    const upcomingSchedules = schedules?.filter((schedule) => schedule.status === "Terjadwal").slice(0, 5) ?? null;
 
     return {
-      totalStudents: students.length,
+      totalStudents: students?.length ?? null,
       activeStudents,
       inactiveStudents,
-      totalMentors: mentors.length,
+      totalMentors: mentors?.length ?? null,
       activeMentors,
-      pendingReviewsCount,
-      publishedContentCount,
-      rejectedContentCount,
-      totalTryouts: tryouts.length,
+      pendingReviewsCount: content?.pending ?? null,
+      publishedContentCount: content?.published ?? null,
+      rejectedContentCount: content?.rejected ?? null,
+      totalTryouts: tryouts?.length ?? null,
       upcomingSchedules,
-      recentActivities: auditLogs.slice(0, 8),
+      recentActivities: auditLogs?.slice(0, 8) ?? null,
     };
   }
 
-  /**
-   * Mengambil ringkasan beban bimbingan dan kurasi naskah untuk Mentor tertentu.
-   */
+  /** Ringkasan Mentor hanya menghitung domain yang benar-benar dipilih dan berhasil dibaca. */
   async getMentorDashboardMetrics(mentorId: string): Promise<MentorDashboardData> {
-    const [
-      students,
-      materials,
-      questions,
-      tryouts,
-      schedules,
-      auditLogs,
-    ] = await Promise.all([
-      studentRepository.getByMentorId(mentorId),
-      materialRepository.getByAuthorId(mentorId),
-      questionBankRepository.getByAuthorId(mentorId),
-      tryoutRepository.getByAuthorId(mentorId),
-      scheduleRepository.getByMentorId(mentorId),
-      auditRepository.getAll(),
+    const [materials, questions, tryouts, schedules, auditLogs] = await Promise.all([
+      readDomain("materials", () => materialRepository.getByAuthorId(mentorId)),
+      readDomain("questions", () => questionBankRepository.getByAuthorId(mentorId)),
+      readDomain("tryouts", () => tryoutRepository.getByAuthorId(mentorId)),
+      readDomain("schedules", () => scheduleRepository.getByMentorId(mentorId)),
+      readDomain("audit", () => auditRepository.getAll()),
     ]);
 
-    const ownContent = [...materials, ...questions, ...tryouts];
-    const pendingReviewCount = ownContent.filter((c) => c.status === "SUBMITTED").length;
-    const publishedCount = ownContent.filter((c) => c.status === "PUBLISHED").length;
-    const needsRevisionCount = ownContent.filter((c) => c.status === "REJECTED").length;
-
-    const upcomingSchedules = schedules
-      .filter((s) => s.status === "Terjadwal")
-      .slice(0, 5);
+    const content = summarizeContent([materials, questions, tryouts]);
+    const upcomingSchedules = schedules?.filter((schedule) => schedule.status === "Terjadwal").slice(0, 5) ?? null;
 
     return {
-      assignedStudentsCount: students.length,
-      ownMaterialsCount: materials.length,
-      ownQuestionsCount: questions.length,
-      ownTryoutsCount: tryouts.length,
-      pendingReviewCount,
-      publishedCount,
-      needsRevisionCount,
+      // Siswa Binaan sudah dihapus dari cakupan dan backend tidak menyediakan assignment.
+      assignedStudentsCount: null,
+      ownMaterialsCount: materials?.length ?? null,
+      ownQuestionsCount: questions?.length ?? null,
+      ownTryoutsCount: tryouts?.length ?? null,
+      pendingReviewCount: content?.pending ?? null,
+      publishedCount: content?.published ?? null,
+      needsRevisionCount: content?.rejected ?? null,
       upcomingSchedules,
-      recentActivities: auditLogs.slice(0, 6),
+      recentActivities: auditLogs?.slice(0, 6) ?? null,
     };
   }
 }

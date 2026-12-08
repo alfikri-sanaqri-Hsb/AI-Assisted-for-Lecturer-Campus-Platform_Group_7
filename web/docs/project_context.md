@@ -197,4 +197,107 @@ Tugasku meliputi:
 
 Aku tidak perlu menjalankan banyak perintah sekaligus tanpa memahami tujuannya. Kita akan memecah pekerjaan menjadi langkah-langkah yang bisa diverifikasi.
 
+---s
+
+# Notulensi & Kesepakatan Integrasi Tim — Sahabat Alfary
+
+**Tanggal:** 28 November 2026  
+**Agenda:** Sinkronisasi Kesiapan Backend, Kontrak API, Aturan Bisnis (RBAC), dan Rencana Integrasi Web & Mobile
+
 ---
+
+## 1. Status Kesiapan & Tata Kelola API (Backend ↔ Frontend)
+
+* **Kesiapan Lokal:** Server Backend sudah dapat dijalankan secara lokal oleh seluruh anggota tim.
+* **Ketersediaan Endpoint:** Seluruh endpoint untuk role **Admin** dan **Mentor** sudah 100% tersedia (total **65 endpoint**), namun sebagian kode Backend masih menunggu proses *push* ke repositori GitHub. Tidak ada endpoint baru yang sedang dikerjakan; tim cukup mengikuti pembaruan dari GitHub.
+* **Status Frontend Web:** Dashboard Web saat ini masih banyak menggunakan data *dummy/mock* dan perlu segera dihubungkan ke API Backend nyata.
+* **Penyelarasan Kontrak:** Pihak Backend menyesuaikan struktur API dengan ketentuan tim Frontend.
+* **Protokol Perubahan API:**
+  * Pihak **Backend** bertanggung jawab penuh atas setiap perubahan kontrak API dan **wajib mengabari** tim Frontend.
+  * Setiap perubahan *field* atau *endpoint* wajib disampaikan dengan menyertakan: **URL**, **HTTP Method**, dan **lokasi penempatan *field*** (Request Body / Query / Params / Response).
+* **Pengujian Integrasi:** Pengujian integrasi antar-aplikasi (Web, Mobile, dan Backend) dilakukan secara mandiri oleh tim Sahabat Alfary.
+
+---
+
+## 2. Autentikasi, Otorisasi (RBAC), & Keamanan Sistem
+
+### Autentikasi & Manajemen Sesi
+* **Endpoint Login:** `POST /api/auth/login` mengembalikan data `id`, `email`, `token`, dan `role`.
+* **Masa Berlaku Token:** Penanganan *logout* dan token kedaluwarsa menggunakan mekanisme *refresh token* dengan masa berlaku **7 hari**.
+* **Status Akun Nonaktif:** Akun yang telah dinonaktifkan tidak dapat melakukan login kembali.
+
+### Aturan Kontrol Akses (RBAC)
+* Setiap endpoint wajib memeriksa `role` pengguna (`student`, `mentor`, atau `admin`).
+* **Isolasi Role:**
+  * Pengguna dengan role **Mentor** dilarang mengakses endpoint milik **Admin**.
+  * Pengguna dengan role **Admin** dilarang mengakses endpoint yang khusus diperuntukkan bagi **Mentor**.
+
+### Lapisan Perlindungan Data Siswa
+Sistem Backend menerapkan 8 lapis keamanan berikut untuk melindungi data pengguna:
+1. **Security Headers:** Memblokir serangan berbasis browser (XSS, Clickjacking, dll.).
+2. **Rate Limiting:** Memblokir upaya serangan *brute-force*.
+3. **CORS:** Membatasi akses hanya dari domain/origin Frontend resmi.
+4. **Auth Middleware (JWT):** Mewajibkan pengguna terautentikasi sebelum mengakses resource.
+5. **Role Middleware:** Memvalidasi hak akses sesuai peran (`student` / `mentor` / `admin`).
+6. **Input Validator:** Melakukan sanitasi dan validasi terhadap seluruh data yang masuk.
+7. **Password Hashing (bcrypt):** Menyimpan kata sandi dalam bentuk terenkripsi (tidak *plain text*).
+8. **Parameterized Query:** Mencegah celah serangan SQL Injection.
+
+---
+
+## 3. Aturan Bisnis & Alur Fitur Utama
+
+### Manajemen Akun (Admin & Mentor)
+* Fitur **verifikasi dan penonaktifan akun** wajib berfungsi dengan baik.
+* Fitur **pembuatan dan pengelolaan akun Mentor** wajib berfungsi.
+* **Batasan Edit Profil Mentor oleh Admin:** Admin hanya dapat mengubah data profil Mentor pada saat tahap pendaftaran awal. Setelah terdaftar, perubahan profil hanya dapat dilakukan oleh Mentor yang bersangkutan.
+* **Pengelolaan Profil Mandiri:** Mentor wajib dapat mengubah data profilnya sendiri.
+
+### Manajemen Materi, Soal, & Paket Tryout
+* **Alur Kerja Mentor:**
+  * Mentor wajib dapat membuat, menyimpan (draf), dan mengajukan materi maupun soal.
+  * Penyusunan dan publikasi paket tryout/konten wajib berfungsi.
+  * Mentor dapat mengunggah gambar pendukung pada soal melalui fitur *upload* (bersifat opsional).
+* **Alur Kurasi Admin:**
+  * Admin wajib dapat menerima (*approve*) atau menolak (*reject*) konten yang diajukan.
+  * Jika Admin menolak materi/konten, Mentor **wajib menerima catatan revisi** dari Admin.
+  * Jika Admin menonaktifkan konten, data konten tersebut **tetap tersimpan** di database (soft-hide/archived, tidak terhapus permanen).
+* **Penarikan Konten Terbit:** Jika konten sudah berstatus terbit, Mentor diperbolehkan mengajukan permohonan penarikan konten.
+
+### Jadwal & Sesi Live Mentoring
+* Admin wajib dapat membuat dan mengubah jadwal pembelajaran/mentoring.
+* **Integrasi ke Aplikasi Siswa (Mobile):**
+  * Jadwal mentoring tampil di aplikasi siswa pada menu navigasi **Mentor** dengan tombol **"Sesi Live"**.
+  * Hanya siswa berbayar yang dijadwalkan oleh Admin yang dapat mengakses fitur *live class* tersebut.
+
+### Sinkronisasi Data Lintas Platform (Web ↔ Mobile)
+* **Struktur Materi:** Struktur data materi yang ditampilkan di aplikasi Mobile harus identik dengan struktur materi yang dibuat oleh Mentor di Web.
+* **Progres Belajar Siswa:** Data progres terakhir siswa diambil dan dikelola oleh Backend dari aktivitas pengguna di aplikasi siswa.
+* **Perilaku Saat Konten Diubah/Dihapus:** Jika Mentor mengubah atau menghapus konten yang sedang tayang, konten tersebut **tetap dapat diakses** oleh siswa untuk sementara waktu, dan pembaruannya baru akan diterapkan setelah sesi *maintenance* aplikasi dilakukan.
+
+---
+
+## 4. Perubahan Kesepakatan & Action Items (Tambahan dari Backend)
+
+Berikut adalah daftar pembaruan fitur serta tugas teknis prioritas yang harus segera dieksekusi:
+
+- [ ] **Penghapusan Fitur Siswa Binaan (Keputusan Tim):** Fitur manajemen/monitoring *siswa binaan* pada role Mentor resmi **dihapus** dari cakupan aplikasi *(menggantikan kesepakatan poin 18 & 23)*.
+- [ ] **Hak Pembuatan Soal untuk Admin:** Menambahkan akses bagi **Admin** agar juga dapat membuat soal secara langsung di sistem.
+- [ ] **Implementasi Halaman `/login` & Route Guard (Kritis):** Membuat halaman `/login` pada Frontend Web dan menutup akses langsung ke `/admin/*` serta `/mentor/*` bagi pengguna yang belum login.
+- [ ] **Migrasi Data Ringkasan Dashboard:** Mengganti fungsi `getMentorSummary()` dan `getAdminSummary()` dari data *dummy* menjadi *fetch* langsung ke API Backend.
+- [ ] **Migrasi Data Master Admin:** Mengganti seluruh variabel data statis (`MOCK_STUDENTS`, `MOCK_MENTORS`, `MOCK_ADMIN_MATERIALS`) menjadi *fetch* nyata ke endpoint `GET /api/admin/...`.
+## Matriks izin final (9 Desember 2026)
+
+Matriks ini menetapkan aturan produk; kapabilitas API yang belum memiliki route/kontrak tetap dinonaktifkan sampai Backend menyediakannya.
+
+| Domain | Mentor / Tim Akademik | Admin | Kondisi integrasi |
+| --- | --- | --- | --- |
+| Akun siswa | — | Mengelola akun, verifikasi, status | Route siswa belum dikonfirmasi; aksi tulis dan data live belum tersedia di Web. |
+| Akun Mentor | Mengelola profilnya sendiri | Mengelola akun dan izin; edit profil terbatas pada pendaftaran awal | Direktori dan pengaturan Mentor belum aktif pada API Web. |
+| Materi | Membuat dan mengedit naskah milik sendiri; mengajukan review | Meninjau, menyetujui/menolak, menerbitkan, menonaktifkan; tidak menulis/mengubah naskah | Laporan Backend mengizinkan Admin POST materi, namun aturan produk ini lebih ketat. Backend perlu menolak authoring Admin. |
+| Soal | Membuat dan mengedit naskah sendiri; mengajukan review | Boleh membuat soal baru; meninjau, menyetujui/menolak, menerbitkan, menonaktifkan; tidak mengedit naskah milik Mentor | Owner harus ditetapkan dari identitas token Backend, bukan authorId dari payload Frontend. |
+| Paket tryout | Membuat/mengedit draf sendiri; mengajukan review dan penarikan konten terbit | Meninjau dan mengelola publikasi | Permohonan penarikan Mentor belum memiliki route Backend yang dikonfirmasi. |
+| Jadwal | Membaca jadwal miliknya | Membuat dan mengubah jadwal | GET Admin/Mentor dan POST Admin dilaporkan; dukungan PUT/DELETE dan pemeriksaan konflik perlu konfirmasi kontrak. |
+| Pengaturan dan audit | — | Mengelola pengaturan / melihat audit | Endpoint belum dikonfirmasi; domain tetap nonaktif. |
+
+Identitas pemilik konten pada operasi API wajib berasal dari JWT dan pemeriksaan otorisasi Backend. Identitas author lokal hanya dipakai untuk demo.

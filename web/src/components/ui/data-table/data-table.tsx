@@ -21,6 +21,23 @@ import type {
 
 type RowId = string | number;
 type FormValues = Record<string, string | number>;
+type SortState = { key: string; direction: "asc" | "desc" } | null;
+type PageIndicator =
+  | { type: "page"; value: number }
+  | { type: "ellipsis"; key: string };
+
+export interface DataTableServerPagination {
+  page: number;
+  perPage: number;
+  total: number;
+  totalPages: number;
+  search: string;
+  sort: SortState;
+  onPageChange: (page: number) => void;
+  onPerPageChange: (perPage: number) => void;
+  onSearchChange: (search: string) => void;
+  onSortChange: (sort: SortState) => void;
+}
 
 /**
  * DataTable punya dua mode:
@@ -81,6 +98,8 @@ export interface DataTableProps<T extends { id: RowId }> {
   onRetry?: () => void;
   /** Bila diisi, tombol segarkan memanggil fungsi ini (memuat ulang data). */
   onRefresh?: () => void;
+  /** Mengalihkan pencarian, pengurutan, dan pagination ke pemilik data server. */
+  serverPagination?: DataTableServerPagination;
 
   renderCustomDetail?: (item: T) => ReactNode;
   customRowActions?: (item: T) => ReactNode;
@@ -90,6 +109,7 @@ export interface DataTableProps<T extends { id: RowId }> {
   canDeleteRow?: (item: T) => boolean;
   exportFileName?: string;
   initialPageSize?: number;
+  initialFilters?: Record<string, string>;
 }
 
 type Toast = { message: string; tone: "success" | "error" };
@@ -138,12 +158,14 @@ export function DataTable<T extends { id: RowId }>({
   errorMessage = null,
   onRetry,
   onRefresh,
+  serverPagination,
   renderCustomDetail,
   customRowActions,
   canEditRow,
   canDeleteRow,
   exportFileName = "data-sahabat-alfary",
   initialPageSize = 5,
+  initialFilters,
 }: DataTableProps<T>) {
   const isControlled = mode === "controlled";
 
@@ -166,7 +188,7 @@ export function DataTable<T extends { id: RowId }>({
   const items = isControlled ? data : localItems;
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>(initialFilters ?? {});
   const [sortConfig, setSortConfig] = useState<{
     key: string;
     direction: "asc" | "desc";
@@ -174,7 +196,11 @@ export function DataTable<T extends { id: RowId }>({
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(initialPageSize);
+  const [localPageSize, setLocalPageSize] = useState(initialPageSize);
+  const pageSize = serverPagination?.perPage ?? localPageSize;
+  const requestedPage = serverPagination?.page ?? currentPage;
+  const activeSearch = serverPagination ? serverPagination.search : searchQuery;
+  const activeSort = serverPagination ? serverPagination.sort : sortConfig;
 
   // Row selection (hanya dipakai bila hapus massal aktif)
   const [selectedIds, setSelectedIds] = useState<Set<RowId>>(new Set());
@@ -221,6 +247,8 @@ export function DataTable<T extends { id: RowId }>({
 
   // Filtered & Sorted items
   const filteredItems = useMemo(() => {
+    if (serverPagination) return items;
+
     return items.filter((item) => {
       // Search filter
       if (searchQuery.trim() !== "") {
@@ -247,15 +275,15 @@ export function DataTable<T extends { id: RowId }>({
 
       return true;
     });
-  }, [items, searchQuery, searchKeys, activeFilters]);
+  }, [items, searchQuery, searchKeys, activeFilters, serverPagination]);
 
   const sortedItems = useMemo(() => {
-    if (!sortConfig) return filteredItems;
+    if (serverPagination || !activeSort) return filteredItems;
 
-    const column = columns.find((c) => c.key === sortConfig.key);
+    const column = columns.find((c) => c.key === activeSort.key);
     const getValue = (row: T): unknown =>
-      column?.sortValue ? column.sortValue(row) : row[sortConfig.key as keyof T];
-    const dir = sortConfig.direction === "asc" ? 1 : -1;
+      column?.sortValue ? column.sortValue(row) : row[activeSort.key as keyof T];
+    const dir = activeSort.direction === "asc" ? 1 : -1;
 
     return [...filteredItems].sort((a, b) => {
       const aVal = getValue(a);
@@ -275,17 +303,44 @@ export function DataTable<T extends { id: RowId }>({
         String(aVal).localeCompare(String(bVal), "id", { numeric: true }) * dir
       );
     });
-  }, [filteredItems, sortConfig, columns]);
+  }, [filteredItems, activeSort, columns, serverPagination]);
 
   // Pagination: halaman dikunci ke rentang valid saat data menyusut
   // (mis. setelah menghapus baris terakhir di halaman terakhir).
-  const totalPages = Math.max(1, Math.ceil(sortedItems.length / pageSize));
-  const page = Math.min(currentPage, totalPages);
+  const totalPages = serverPagination
+    ? Math.max(1, serverPagination.totalPages)
+    : Math.max(1, Math.ceil(sortedItems.length / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const pageIndicators = useMemo<PageIndicator[]>(() => {
+    const pages =
+      totalPages <= 6
+        ? Array.from({ length: totalPages }, (_, index) => index + 1)
+        : Array.from(
+            new Set([
+              1,
+              totalPages,
+              ...Array.from({ length: 5 }, (_, index) => page + index - 2).filter(
+                (value) => value > 1 && value < totalPages,
+              ),
+            ]),
+          ).sort((a, b) => a - b);
+
+    return pages.flatMap((value, index) => {
+      const previous = pages[index - 1];
+      return previous !== undefined && value - previous > 1
+        ? [
+            { type: "ellipsis" as const, key: `ellipsis-${value}` },
+            { type: "page" as const, value },
+          ]
+        : [{ type: "page" as const, value }];
+    });
+  }, [page, totalPages]);
 
   const paginatedItems = useMemo(() => {
+    if (serverPagination) return sortedItems;
     const start = (page - 1) * pageSize;
     return sortedItems.slice(start, start + pageSize);
-  }, [sortedItems, page, pageSize]);
+  }, [sortedItems, page, pageSize, serverPagination]);
 
   // Hanya baris yang terlihat di halaman ini yang dihitung terpilih, sehingga
   // tidak ada penghapusan terhadap baris yang tidak tampil.
@@ -294,12 +349,18 @@ export function DataTable<T extends { id: RowId }>({
     [paginatedItems, selectedIds]
   );
 
-  const rangeStart = sortedItems.length === 0 ? 0 : (page - 1) * pageSize + 1;
-  const rangeEnd = Math.min(page * pageSize, sortedItems.length);
+  const totalItems = serverPagination?.total ?? sortedItems.length;
+  const rangeStart = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = Math.min(page * pageSize, totalItems);
 
   const hasActiveFilters =
-    searchQuery.trim() !== "" ||
+    activeSearch.trim() !== "" ||
+    (serverPagination !== undefined && activeSort !== null) ||
     Object.values(activeFilters).some((v) => v && v !== "ALL");
+  const isEmptyDataset = serverPagination
+    ? totalItems === 0 && activeSearch.trim() === ""
+    : items.length === 0;
+  const isEmptyServerPage = !!serverPagination && totalItems > 0 && items.length === 0;
 
   const clearSelection = () => setSelectedIds(new Set());
 
@@ -311,6 +372,18 @@ export function DataTable<T extends { id: RowId }>({
 
   // Handlers
   const handleSort = (key: string) => {
+    if (serverPagination) {
+      const next =
+        activeSort?.key === key
+          ? activeSort.direction === "asc"
+            ? { key, direction: "desc" as const }
+            : null
+          : { key, direction: "asc" as const };
+      serverPagination.onSortChange(next);
+      clearSelection();
+      return;
+    }
+
     setSortConfig((prev) => {
       if (prev?.key === key) {
         if (prev.direction === "asc") return { key, direction: "desc" };
@@ -321,13 +394,19 @@ export function DataTable<T extends { id: RowId }>({
   };
 
   const goToPage = (next: number) => {
-    setCurrentPage(Math.min(Math.max(1, next), totalPages));
+    const nextPage = Math.min(Math.max(1, next), totalPages);
+    if (serverPagination) serverPagination.onPageChange(nextPage);
+    else setCurrentPage(nextPage);
     clearSelection();
   };
 
   const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setCurrentPage(1);
+    if (serverPagination) {
+      serverPagination.onSearchChange(value);
+    } else {
+      setSearchQuery(value);
+      setCurrentPage(1);
+    }
     clearSelection();
   };
 
@@ -338,6 +417,13 @@ export function DataTable<T extends { id: RowId }>({
   };
 
   const resetAllFilters = () => {
+    if (serverPagination) {
+      serverPagination.onSearchChange("");
+      serverPagination.onSortChange(null);
+      clearSelection();
+      return;
+    }
+
     setSearchQuery("");
     setActiveFilters({});
     setSortConfig(null);
@@ -652,13 +738,13 @@ export function DataTable<T extends { id: RowId }>({
           </span>
           <input
             type="text"
-            value={searchQuery}
+            value={activeSearch}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             className="w-full rounded-xl border border-line bg-white/80 pl-9 pr-8 py-2 text-xs sm:text-sm text-ink placeholder:text-muted/70 backdrop-blur-xs transition-all focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
           />
-          {searchQuery && (
+          {activeSearch && (
             <button
               type="button"
               onClick={() => handleSearchChange("")}
@@ -737,7 +823,8 @@ export function DataTable<T extends { id: RowId }>({
       )}
 
       {/* Tabel Data Responsif */}
-      <div className="-mx-2 mt-4 overflow-x-auto rounded-xl border border-line/70 bg-white/70 backdrop-blur-xs scrollbar-thin sm:mx-0">
+      <p className="mt-3 text-xs text-muted sm:hidden">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+      <div role="region" aria-label={`Tabel ${title}`} tabIndex={0} className="-mx-2 mt-4 overflow-x-auto rounded-xl border border-line/70 bg-white/70 backdrop-blur-xs scrollbar-thin focus-visible:outline-2 focus-visible:outline-brand-600 sm:mx-0">
         <table className="w-full min-w-[720px] table-auto border-collapse text-left" aria-busy={isLoading || undefined}>
           <caption className="sr-only">Tabel {title}</caption>
           <thead>
@@ -755,7 +842,7 @@ export function DataTable<T extends { id: RowId }>({
               )}
               {columns.map((col) => {
                 const direction =
-                  sortConfig?.key === col.key ? sortConfig.direction : null;
+                  activeSort?.key === col.key ? activeSort.direction : null;
                 const ariaSort = col.sortable
                   ? direction === "asc"
                     ? "ascending"
@@ -840,7 +927,7 @@ export function DataTable<T extends { id: RowId }>({
                     <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-500 mb-2 border border-brand-100">
                       <Icon name="inbox" className="size-6" />
                     </span>
-                    {items.length === 0 ? (
+                    {isEmptyDataset ? (
                       <>
                         <p className="font-semibold text-ink">Belum ada data</p>
                         <p className="text-xs text-muted mt-1 max-w-xs">
@@ -849,7 +936,11 @@ export function DataTable<T extends { id: RowId }>({
                       </>
                     ) : (
                       <>
-                        <p className="font-semibold text-ink">Tidak ada data ditemukan</p>
+                        <p className="font-semibold text-ink">
+                          {isEmptyServerPage
+                            ? "Tidak ada data pada halaman ini"
+                            : "Tidak ada data ditemukan"}
+                        </p>
                         <p className="text-xs text-muted mt-1 max-w-xs">
                           Coba ubah kata kunci pencarian atau reset filter untuk menampilkan kembali data.
                         </p>
@@ -962,8 +1053,12 @@ export function DataTable<T extends { id: RowId }>({
           <select
             value={pageSize}
             onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setCurrentPage(1);
+              const nextPageSize = Number(e.target.value);
+              if (serverPagination) serverPagination.onPerPageChange(nextPageSize);
+              else {
+                setLocalPageSize(nextPageSize);
+                setCurrentPage(1);
+              }
               clearSelection();
             }}
             aria-label="Jumlah baris per halaman"
@@ -979,7 +1074,7 @@ export function DataTable<T extends { id: RowId }>({
             <strong className="text-ink tabular-nums">
               {rangeStart}–{rangeEnd}
             </strong>{" "}
-            dari <strong className="text-ink tabular-nums">{sortedItems.length}</strong> data
+            dari             <strong className="text-ink tabular-nums">{totalItems}</strong> data
           </span>
         </div>
 
@@ -994,24 +1089,15 @@ export function DataTable<T extends { id: RowId }>({
             <Icon name="chevron-left" className="size-3.5" />
           </button>
 
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => {
-            // Tampilkan navigasi ringkas jika halaman > 6
-            if (
-              totalPages > 6 &&
-              Math.abs(pg - page) > 2 &&
-              pg !== 1 &&
-              pg !== totalPages
-            ) {
-              if (Math.abs(pg - page) === 3) {
-                return (
-                  <span key={pg} className="px-1 text-muted" aria-hidden="true">
-                    ...
-                  </span>
-                );
-              }
-              return null;
+          {pageIndicators.map((indicator) => {
+            if (indicator.type === "ellipsis") {
+              return (
+                <span key={indicator.key} className="px-1 text-muted" aria-hidden="true">
+                  ...
+                </span>
+              );
             }
-
+            const pg = indicator.value;
             const isActive = pg === page;
             return (
               <button

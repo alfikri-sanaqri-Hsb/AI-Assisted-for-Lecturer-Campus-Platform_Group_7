@@ -11,6 +11,7 @@ import type { Mentor, MentorStatus } from "@/types";
 import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 import { normalizeEmail, validateEmail } from "@/lib/validation/email";
 import { normalizePhone, validatePhone } from "@/lib/validation/phone";
+import { formatRating } from "@/lib/format";
 
 export function AdminMentorManagement() {
   const [mentors, setMentors] = useState<Mentor[]>([]);
@@ -19,8 +20,8 @@ export function AdminMentorManagement() {
 
   // Modal kelola kewenangan mentor
   const [permissionMentor, setPermissionMentor] = useState<Mentor | null>(null);
-  const [permMaterials, setPermMaterials] = useState(true);
-  const [permQuestions, setPermQuestions] = useState(true);
+  const [permMaterials, setPermMaterials] = useState(false);
+  const [permQuestions, setPermQuestions] = useState(false);
   const [permTryouts, setPermTryouts] = useState(false);
 
   const loadData = async () => {
@@ -95,7 +96,7 @@ export function AdminMentorManagement() {
       sortable: true,
       className: "text-center",
       render: (row) => (
-        <span className="font-semibold text-ink tabular-nums">{row.assignedStudentsCount} siswa</span>
+        <span className="font-semibold text-ink tabular-nums">{row.assignedStudentsCount === null ? "Belum tersedia" : `${row.assignedStudentsCount} siswa`}</span>
       ),
     },
     {
@@ -104,7 +105,7 @@ export function AdminMentorManagement() {
       sortable: true,
       className: "text-center",
       render: (row) => (
-        <span className="font-semibold text-ink tabular-nums">{row.materialsCount} modul</span>
+        <span className="font-semibold text-ink tabular-nums">{row.materialsCount === null ? "Belum tersedia" : `${row.materialsCount} modul`}</span>
       ),
     },
     {
@@ -113,7 +114,7 @@ export function AdminMentorManagement() {
       sortable: true,
       render: (row) => (
         <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200/60 text-xs">
-          ⭐ {row.rating.toFixed(1)}
+          ⭐ {row.rating === null ? "Belum tersedia" : formatRating(row.rating)}
         </span>
       ),
     },
@@ -184,15 +185,15 @@ export function AdminMentorManagement() {
         phone: String(newFields.phone || "-"),
         subject: String(newFields.subject),
         status: (newFields.status as MentorStatus) || "Aktif",
-        assignedStudentsCount: 0,
-        materialsCount: 0,
-        questionsCount: 0,
-        tryoutsCount: 0,
-        rating: 5.0,
+        assignedStudentsCount: null,
+        materialsCount: null,
+        questionsCount: null,
+        tryoutsCount: null,
+        rating: null,
         bio: String(newFields.bio || ""),
         permissions: {
-          canCreateMaterials: true,
-          canCreateQuestions: true,
+          canCreateMaterials: false,
+          canCreateQuestions: false,
           canCreateTryouts: false,
           canDirectPublish: false,
         },

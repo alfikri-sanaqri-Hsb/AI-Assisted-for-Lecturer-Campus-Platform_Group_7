@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseApiDomains } from "./data-source";
+import { parseApiDomains, selectContractReviewedDomains } from "./data-source";
 
 describe("parseApiDomains", () => {
   it("undefined: himpunan kosong", () => {
@@ -24,6 +24,16 @@ describe("parseApiDomains", () => {
     expect([...parseApiDomains("auth,auth,AUTH")]).toEqual(["auth"]);
   });
 
+  it("hanya memilih domain yang kontraknya ditinjau", () => {
+    const all = "auth,students,mentors,materials,questions,tryouts,schedules,settings,audit";
+    expect([...selectContractReviewedDomains(all)].sort()).toEqual([
+      "auth",
+      "materials",
+      "questions",
+      "schedules",
+      "tryouts",
+    ]);
+  });
   it("mengenali kesembilan domain", () => {
     const all = "auth,students,mentors,materials,questions,tryouts,schedules,settings,audit";
     expect(parseApiDomains(all).size).toBe(9);

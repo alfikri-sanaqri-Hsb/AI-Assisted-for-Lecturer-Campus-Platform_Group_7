@@ -1,5 +1,5 @@
 import { CONTENT_STATUS_LABELS, type ContentStatus } from "@/types";
-import { StatusBadge } from "./status-badge";
+import { normalizeStatusLabel, StatusBadge } from "./status-badge";
 import type { FilterOption } from "./types";
 
 /**
@@ -11,15 +11,17 @@ import type { FilterOption } from "./types";
  */
 
 /** Label Indonesia untuk sebuah status (mis. "SUBMITTED" -> "Menunggu Verifikasi"). */
-export function contentStatusLabel(status: ContentStatus): string {
-  return CONTENT_STATUS_LABELS[status]?.label ?? String(status);
+export function contentStatusLabel(status: ContentStatus | string | null | undefined): string {
+  return CONTENT_STATUS_LABELS[status as ContentStatus]?.label ?? normalizeStatusLabel(status);
 }
 
-export function ContentStatusBadge({ status }: { status: ContentStatus }) {
-  const meta = CONTENT_STATUS_LABELS[status];
+export function ContentStatusBadge({ status }: { status: ContentStatus | string | null | undefined }) {
+  const meta = typeof status === "string"
+    ? CONTENT_STATUS_LABELS[status as ContentStatus]
+    : undefined;
   if (!meta) {
     // Nilai tak dikenal (mis. dari data lama): tampilkan apa adanya, netral.
-    return <StatusBadge status={String(status)} variant="neutral" />;
+    return <StatusBadge status={normalizeStatusLabel(status)} variant="neutral" />;
   }
   return <StatusBadge status={meta.label} variant={meta.badgeVariant} />;
 }

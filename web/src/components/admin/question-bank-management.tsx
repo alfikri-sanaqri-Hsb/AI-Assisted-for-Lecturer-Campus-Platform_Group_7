@@ -363,7 +363,33 @@ export function AdminQuestionBankManagement() {
                 <Icon name="eye" className="size-4" />
               </button>
 
-              {/* Aksi Verifikasi untuk Admin */}
+              {/* Aksi Verifikasi & Status untuk Admin */}
+              {item.status === "DRAFT" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleApprove(item)}
+                    disabled={busy}
+                    aria-busy={busy || undefined}
+                    title="Setujui Soal"
+                    className="grid size-8 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Icon name="check" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePublish(item)}
+                    disabled={busy}
+                    aria-busy={busy || undefined}
+                    title="Terbitkan Langsung"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Icon name="check" className="size-3.5" />
+                    <span>Terbitkan</span>
+                  </button>
+                </>
+              )}
+
               {item.status === "SUBMITTED" && (
                 <>
                   <button
@@ -389,7 +415,7 @@ export function AdminQuestionBankManagement() {
                 </>
               )}
 
-              {item.status === "APPROVED" && (
+              {(item.status === "APPROVED" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
                 <button
                   type="button"
                   onClick={() => void handlePublish(item)}

@@ -7,6 +7,7 @@ import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/async-state";
 import { materialService } from "@/services";
+import { formatDateTimeId } from "@/lib/format";
 import type { LearningMaterial, MaterialFormat, ContentStatus } from "@/types";
 import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
@@ -48,7 +49,7 @@ export function MentorMaterialAuthoring() {
       render: (row) => (
         <div>
           <p className="font-semibold text-ink line-clamp-1">{row.title}</p>
-          <p className="text-xs text-muted">Diperbarui: {row.updatedAt}</p>
+          <p className="text-xs text-muted">Diperbarui: {formatDateTimeId(row.updatedAt)}</p>
         </div>
       ),
     },

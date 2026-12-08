@@ -9,6 +9,7 @@ export type Session = {
   role: Role;
   id: number;
   email: string;
+  displayName?: string;
 };
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -17,6 +18,7 @@ export type SessionStore = {
   get(nowMs?: number): Session | null;
   set(session: Session): boolean;
   clear(): void;
+  subscribe(listener: () => void): () => void;
 };
 
 export const SESSION_STORAGE_KEY = "alfary.session";
@@ -53,7 +55,7 @@ function parseSession(raw: string): Session | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
-    const { token, role, id, email } = value as Record<string, unknown>;
+    const { token, role, id, email, displayName } = value as Record<string, unknown>;
     if (
       typeof token !== "string" ||
       token === "" ||
@@ -64,19 +66,31 @@ function parseSession(raw: string): Session | null {
     ) {
       return null;
     }
-    return { token, role: role as Role, id, email };
+    return {
+      token,
+      role: role as Role,
+      id,
+      email,
+      ...(typeof displayName === "string" && displayName.trim() !== ""
+        ? { displayName }
+        : {}),
+    };
   } catch {
     return null;
   }
 }
 
 export function createSessionStore(storage: StorageLike | null): SessionStore {
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
+
   function clear(): void {
     try {
       storage?.removeItem(SESSION_STORAGE_KEY);
     } catch {
       /* storage diblokir: tidak ada yang bisa dibersihkan */
     }
+    notify();
   }
 
   function get(nowMs: number = Date.now()): Session | null {
@@ -90,7 +104,11 @@ export function createSessionStore(storage: StorageLike | null): SessionStore {
     if (raw === null) return null;
     const session = parseSession(raw);
     if (!session || isTokenExpired(session.token, nowMs)) {
-      clear();
+      try {
+        storage.removeItem(SESSION_STORAGE_KEY);
+      } catch {
+        /* storage diblokir; sesi tetap dianggap tidak valid */
+      }
       return null;
     }
     return session;
@@ -100,13 +118,19 @@ export function createSessionStore(storage: StorageLike | null): SessionStore {
     if (!storage) return false;
     try {
       storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+      notify();
       return true;
     } catch {
       return false;
     }
   }
 
-  return { get, set, clear };
+  function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  return { get, set, clear, subscribe };
 }
 
 function browserStorage(): StorageLike | null {

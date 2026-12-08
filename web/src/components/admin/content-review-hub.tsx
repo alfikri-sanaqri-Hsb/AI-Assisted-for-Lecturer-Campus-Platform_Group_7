@@ -7,6 +7,7 @@ import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/async-state";
 import { contentReviewService, type UnifiedReviewItem } from "@/services";
+import { formatDateTimeId } from "@/lib/format";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 
 export function AdminContentReviewHub() {
@@ -101,7 +102,7 @@ export function AdminContentReviewHub() {
       key: "submissionDate",
       header: "Tanggal Pengajuan",
       sortable: true,
-      render: (row) => <span className="text-muted text-xs">{row.submissionDate}</span>,
+      render: (row) => <span className="text-muted text-xs">{formatDateTimeId(row.submissionDate)}</span>,
     },
     {
       key: "status",
@@ -123,6 +124,7 @@ export function AdminContentReviewHub() {
         description="Antrean terpadu untuk evaluasi naskah materi, butir bank soal, dan paket tryout sebelum diterbitkan ke aplikasi siswa."
         columns={columns}
         data={items}
+        initialFilters={{ status: "SUBMITTED" }}
         searchPlaceholder="Cari judul konten, mentor pengunggah, atau subtes..."
         searchKeys={["title", "author", "subtest", "summary"]}
         filters={[

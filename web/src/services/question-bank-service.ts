@@ -1,4 +1,5 @@
 import { questionBankRepository } from "@/repositories";
+import { isApiDomain } from "@/config/data-source";
 import type { QuestionBankItem, DuplicateDetectionResult } from "@/types";
 
 /**
@@ -133,7 +134,7 @@ export class QuestionBankService {
     const existing = await questionBankRepository.getById(id);
     if (!existing) throw new Error("Soal tidak ditemukan.");
 
-    if (existing.authorId !== mentorId) {
+    if (!isApiDomain("questions") && existing.authorId !== mentorId) {
       throw new Error("Akses Ditolak: Anda hanya berwenang mengedit soal yang Anda susun.");
     }
 
@@ -162,7 +163,7 @@ export class QuestionBankService {
   async submitForReview(id: string, mentorName: string, mentorId: string): Promise<QuestionBankItem> {
     const existing = await questionBankRepository.getById(id);
     if (!existing) throw new Error("Soal tidak ditemukan.");
-    if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun soal.");
+    if (!isApiDomain("questions") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun soal.");
 
     return questionBankRepository.updateStatus(
       id,
@@ -234,11 +235,14 @@ export class QuestionBankService {
    * Menghapus draf atau soal yang ditolak (Mentor).
    */
   async deleteQuestion(id: string, requesterRole: "admin" | "mentor", mentorId?: string): Promise<boolean> {
+    if (requesterRole === "admin") {
+      throw new Error("Akses Ditolak: Admin mengelola status soal melalui kurasi; penghapusan permanen tidak diizinkan.");
+    }
     const existing = await questionBankRepository.getById(id);
     if (!existing) return false;
 
     if (requesterRole === "mentor") {
-      if (existing.authorId !== mentorId) {
+      if (!isApiDomain("questions") && existing.authorId !== mentorId) {
         throw new Error("Akses Ditolak: Hanya boleh menghapus soal yang Anda buat.");
       }
       if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {

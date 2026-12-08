@@ -14,6 +14,12 @@ export type BadgeVariant =
  * kata negatif (mis. "nonaktif") harus dicek lebih dulu daripada kata positif
  * yang menjadi bagiannya (mis. "aktif"), kalau tidak "Nonaktif" tampil hijau.
  */
+export function normalizeStatusLabel(status: unknown): string {
+  if (typeof status === "string" && status.trim() !== "") return status;
+  if (typeof status === "number" && Number.isFinite(status)) return String(status);
+  return "Status belum tersedia";
+}
+
 function detectVariant(status: string): BadgeVariant {
   const normalized = status.toLowerCase();
 
@@ -90,11 +96,12 @@ export function StatusBadge({
   variant,
   icon,
 }: {
-  status: string;
+  status: string | number | null | undefined;
   variant?: BadgeVariant;
   icon?: ReactNode;
 }) {
-  const chosenVariant = variant ?? detectVariant(status);
+  const label = normalizeStatusLabel(status);
+  const chosenVariant = variant ?? detectVariant(label);
 
   return (
     <span
@@ -108,7 +115,7 @@ export function StatusBadge({
           aria-hidden="true"
         />
       )}
-      <span className="min-w-0 break-words">{status}</span>
+      <span className="min-w-0 break-words">{label}</span>
     </span>
   );
 }

@@ -17,9 +17,15 @@ export function NavLink({
   const pathname = usePathname() ?? "";
   const active = pathname === href || pathname.startsWith(`${href}/`);
 
+  const closeMobileSidebar = () => {
+    const toggle = document.getElementById("nav-toggle") as HTMLInputElement | null;
+    if (toggle && toggle.checked) toggle.checked = false;
+  };
+
   return (
     <Link
       href={href}
+      onClick={closeMobileSidebar}
       aria-current={active ? "page" : undefined}
       className={`${base} ${
         active

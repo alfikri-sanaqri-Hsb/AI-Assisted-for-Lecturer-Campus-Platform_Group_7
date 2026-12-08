@@ -9,6 +9,7 @@ import { scheduleService } from "@/services";
 import type { ScheduleItem } from "@/types";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
+import { formatDateId } from "@/lib/format";
 
 export function MentorScheduleView() {
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
@@ -59,7 +60,7 @@ export function MentorScheduleView() {
       sortable: true,
       render: (row) => (
         <div>
-          <p className="font-semibold text-ink text-xs sm:text-sm">{row.date}</p>
+          <p className="font-semibold text-ink text-xs sm:text-sm">{formatDateId(row.date)}</p>
           <p className="text-xs text-muted font-mono">{row.startTime} - {row.endTime} WIB</p>
         </div>
       ),
