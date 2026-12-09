@@ -55,12 +55,12 @@ test('jawaban teks dipotong 255 karakter; sameText tidak menyamakan teks kosong'
   assert.equal(sameText('abc', 'abd'), false);
 });
 
-test('parseQuestionBody: pilihan ganda bentuk backend dan bentuk web', () => {
+test('parseQuestionBody: pilihan ganda bentuk backend dan bentuk options array', () => {
   const a = parseQuestionBody({ subject: 'PU', question_text: 'Q', option_a: '1', option_b: '2', option_c: '3', option_d: '4', correct_option: 'c' });
   assert.equal(a.question_type, 'multiple_choice');
   assert.equal(a.correct_option, 'C');
   const b = parseQuestionBody({
-    subject: 'PU', questionText: 'Q', correctAnswer: 'E',
+    subject: 'PU', question_text: 'Q', correct_option: 'E',
     options: [{ key: 'A', text: '1' }, { key: 'B', text: '2' }, { key: 'C', text: '3' }, { key: 'D', text: '4' }, { key: 'E', text: '5' }],
   });
   assert.equal(b.option_e, '5');
@@ -83,7 +83,7 @@ test('parseQuestionBody: isian singkat', () => {
   assert.equal(q.correct_option, null);
   assert.equal(q.option_a, null);
   assert.equal(q.sort_order, 5);
-  assert.equal(parseQuestionBody({ questionType: 'isian_singkat', subject: 'M', question_text: 'x', shortAnswers: '7' }).short_answers[0], '7');
+  assert.equal(parseQuestionBody({ question_type: 'isian_singkat', subject: 'M', question_text: 'x', short_answers: '7' }).short_answers[0], '7');
   assert.throws(() => parseQuestionBody({ question_type: 'short_answer', subject: 'M', question_text: 'x' }), /short_answers/);
   assert.throws(() => parseQuestionBody({ question_type: 'short_answer', subject: 'M', question_text: 'x', short_answers: ['', ' '] }), /minimal/);
   assert.throws(() => parseQuestionBody({ question_type: 'short_answer', subject: 'M', question_text: 'x', short_answers: Array.from({ length: 11 }, (_, i) => `j${i}`) }), /maksimal 10/);

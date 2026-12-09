@@ -7,20 +7,19 @@ Ini PERUBAHAN/penambahan kontrak. Isi tiap bagian: URL, method, dan posisi field
 
 | Field | Tipe | Wajib | Keterangan |
 |---|---|---|---|
-| `question_type` | `"multiple_choice"` \| `"short_answer"` | tidak (bawaan multiple_choice) | alias diterima: `questionType`, `pilihan_ganda`, `isian_singkat` |
+| `question_type` | `"multiple_choice"` \| `"short_answer"` | tidak (bawaan multiple_choice) | alias tipe: `pilihan_ganda`, `isian_singkat` |
 | `subject` | string ≤100 | ya | subtes/mapel (alias `topic`, `subtest`) |
-| `question_text` | string ≤5000 | ya | alias `questionText` |
-| `image_url` | URL http(s) | tidak | dari `POST /api/uploads?purpose=question` (alias `imageUrl`) |
+| `question_text` | string ≤5000 | ya | teks pertanyaan |
+| `image_url` | URL http(s) | tidak | dari `POST /api/uploads?purpose=question` |
 | `sort_order` | int | tidak | **nomor soal**; 0/kosong = otomatis (alias `number`) |
 | `difficulty` | `mudah`\|`sedang`\|`sulit` | tidak (sedang) | |
 | `explanation` | string | tidak | pembahasan |
 | `tryout_id` | int | tidak | hanya admin; mentor diabaikan |
-| **Pilihan ganda:** `option_a`..`option_d` | string | ya | `option_e` opsional |
+| **Pilihan ganda:** `option_a`..`option_d` | string | ya | `option_e` opsional (atau array `options: [{key:"A",text:"..."}]`) |
 | **Pilihan ganda:** `correct_option` | `A`..`E` | ya | **kunci jawaban**; `E` hanya bila `option_e` ada |
-| **Isian singkat:** `short_answers` | string[] 1-10 | ya | daftar jawaban yang diterima, mis. `["12","dua belas"]` (alias `shortAnswers`) |
+| **Isian singkat:** `short_answers` | string[] 1-10 | ya | daftar jawaban yang diterima, mis. `["12","dua belas"]` |
 
-Bentuk web juga diterima: `options: [{key:"A",text:"..."},...]` dan `correctAnswer`.
-Kesalahan validasi → 400 dengan pesan Indonesia.
+Kesalahan validasi → 400 dengan pesan Indonesia. (Semua field request memakai `snake_case`.)
 
 ## 2. Bentuk soal di respons admin/mentor (lokasi: Response data)
 Semua kolom lama, plus: `question_type`, `short_answers`, `options` (array; **kosong** untuk isian singkat),

@@ -1,6 +1,6 @@
 /**
  * PEMBACA BODY SOAL (dipakai admin dan mentor, supaya aturannya sama).
- * Menerima dua bentuk: bentuk web (camelCase, options: [{key,text}]) dan bentuk backend (snake_case).
+ * Memakai snake_case (mendukung options: [{key,text}] atau option_a..e).
  *
  * Jenis soal:
  *   multiple_choice : option_a..d wajib, option_e opsional, correct_option A-E wajib
@@ -15,14 +15,14 @@ const TYPE_ALIASES = {
 };
 
 function readType(body) {
-  const raw = body.question_type || body.questionType || body.type || 'multiple_choice';
+  const raw = body.question_type || body.type || 'multiple_choice';
   const type = TYPE_ALIASES[String(raw).trim().toLowerCase()];
   if (!type) throw v.bad('question_type harus multiple_choice atau short_answer');
   return type;
 }
 
 function readShortAnswers(body) {
-  let list = body.short_answers !== undefined ? body.short_answers : body.shortAnswers;
+  let list = body.short_answers;
   if (typeof list === 'string') list = [list];
   if (!Array.isArray(list)) throw v.bad('short_answers wajib berupa daftar jawaban untuk soal isian singkat');
   const out = [];
@@ -56,7 +56,7 @@ function parseQuestionBody(body = {}) {
     subtest_id: (body.subtest_id === undefined || body.subtest_id === null || body.subtest_id === '')
       ? null : v.int(body.subtest_id, 'subtest_id', { min: 1 }),
     subject: v.str(body.subject || body.topic || body.subtest, 'subject', { max: 100, required: true }),
-    question_text: v.str(body.question_text || body.questionText, 'question_text', { max: 5000, required: true }),
+    question_text: v.str(body.question_text, 'question_text', { max: 5000, required: true }),
     option_a: null, option_b: null, option_c: null, option_d: null, option_e: null,
     correct_option: null,
     short_answers: null,
@@ -65,7 +65,7 @@ function parseQuestionBody(body = {}) {
       'difficulty', ['mudah', 'sedang', 'sulit']
     ) || 'sedang',
     explanation: v.str(body.explanation, 'explanation', { max: 5000 }),
-    image_url: v.url(body.image_url || body.imageUrl, 'image_url'),
+    image_url: v.url(body.image_url, 'image_url'),
     // nomor soal; 0 / kosong = otomatis (nomor berikutnya di tryout yang sama)
     sort_order: v.int(body.sort_order !== undefined ? body.sort_order : body.number, 'sort_order', { min: 0, max: 100000 }),
   };
@@ -82,7 +82,7 @@ function parseQuestionBody(body = {}) {
   q.option_d = v.str(d, 'option_d', { max: 5000, required: true });
   q.option_e = v.str(e, 'option_e', { max: 5000 });
   q.correct_option = v.oneOf(
-    String(body.correct_option || body.correctAnswer || '').toUpperCase(),
+    String(body.correct_option || '').toUpperCase(),
     'correct_option', ['A', 'B', 'C', 'D', 'E'], { required: true }
   );
   if (q.correct_option === 'E' && !q.option_e) throw v.bad('option_e wajib diisi bila correct_option = E');
