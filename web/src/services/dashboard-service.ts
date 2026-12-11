@@ -17,6 +17,9 @@ export interface AdminDashboardData {
   totalMentors: number | null;
   activeMentors: number | null;
   pendingReviewsCount: number | null;
+  pendingMaterialsCount: number | null;
+  pendingQuestionsCount: number | null;
+  pendingTryoutsCount: number | null;
   publishedContentCount: number | null;
   rejectedContentCount: number | null;
   totalTryouts: number | null;
@@ -77,8 +80,10 @@ export class DashboardService {
       ]);
 
     const content = summarizeContent([materials, questions, tryouts]);
-    const activeStudents = students?.filter((student) => student.status === "Aktif").length ?? null;
-    const inactiveStudents = students?.filter((student) => student.status !== "Aktif").length ?? null;
+    const isStudentActive = (student: { status?: string }) =>
+      student.status === "Aktif" || String(student.status ?? "").toLowerCase() === "active";
+    const activeStudents = students?.filter(isStudentActive).length ?? null;
+    const inactiveStudents = students?.filter((student) => !isStudentActive(student)).length ?? null;
     const activeMentors = mentors?.filter((mentor) => mentor.status === "Aktif").length ?? null;
     const upcomingSchedules = schedules?.filter((schedule) => schedule.status === "Terjadwal").slice(0, 5) ?? null;
 
@@ -89,6 +94,9 @@ export class DashboardService {
       totalMentors: mentors?.length ?? null,
       activeMentors,
       pendingReviewsCount: content?.pending ?? null,
+      pendingMaterialsCount: materials?.filter((m) => m.status === "SUBMITTED").length ?? null,
+      pendingQuestionsCount: questions?.filter((q) => q.status === "SUBMITTED").length ?? null,
+      pendingTryoutsCount: tryouts?.filter((t) => t.status === "SUBMITTED").length ?? null,
       publishedContentCount: content?.published ?? null,
       rejectedContentCount: content?.rejected ?? null,
       totalTryouts: tryouts?.length ?? null,
@@ -108,7 +116,9 @@ export class DashboardService {
     ]);
 
     const content = summarizeContent([materials, questions, tryouts]);
-    const upcomingSchedules = schedules?.filter((schedule) => schedule.status === "Terjadwal").slice(0, 5) ?? null;
+    const allSchedules = schedules
+      ? [...schedules].sort((a, b) => `${b.date} ${b.startTime}`.localeCompare(`${a.date} ${a.startTime}`))
+      : null;
 
     return {
       // Siswa Binaan sudah dihapus dari cakupan dan backend tidak menyediakan assignment.
@@ -119,7 +129,7 @@ export class DashboardService {
       pendingReviewCount: content?.pending ?? null,
       publishedCount: content?.published ?? null,
       needsRevisionCount: content?.rejected ?? null,
-      upcomingSchedules,
+      upcomingSchedules: allSchedules,
       recentActivities: auditLogs?.slice(0, 6) ?? null,
     };
   }

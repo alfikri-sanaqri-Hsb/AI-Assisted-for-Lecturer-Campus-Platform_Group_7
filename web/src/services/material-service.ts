@@ -31,8 +31,8 @@ export class MaterialService {
     data: Omit<LearningMaterial, "id" | "history" | "createdAt" | "updatedAt">,
     requesterRole: "admin" | "mentor"
   ): Promise<LearningMaterial> {
-    if (requesterRole !== "mentor") {
-      throw new Error("Akses Ditolak: Materi dibuat oleh Mentor/Tim Akademik; Admin melakukan kurasi dan publikasi.");
+    if (requesterRole !== "mentor" && requesterRole !== "admin") {
+      throw new Error("Akses Ditolak: Peran tidak memiliki izin membuat materi pembelajaran.");
     }
     return materialRepository.create(data);
   }
@@ -48,21 +48,19 @@ export class MaterialService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<LearningMaterial> {
-    if (requesterRole === "admin") {
-      throw new Error("Akses Ditolak: Administrator dilarang mengedit isi materi asli akademik.");
-    }
-
     const existing = await materialRepository.getById(id);
     if (!existing) {
       throw new Error("Materi tidak ditemukan.");
     }
 
-    if (!isApiDomain("materials") && existing.authorId !== mentorId) {
-      throw new Error("Akses Ditolak: Anda hanya dapat mengedit materi yang Anda susun.");
-    }
+    if (requesterRole === "mentor") {
+      if (!isApiDomain("materials") && existing.authorId !== mentorId) {
+        throw new Error("Akses Ditolak: Anda hanya dapat mengedit materi yang Anda susun.");
+      }
 
-    if (existing.status === "PUBLISHED") {
-      throw new Error("Akses Ditolak: Materi yang sudah diterbitkan tidak boleh diedit langsung. Ajukan penarikan atau revisi melalui Admin.");
+      if (existing.status === "PUBLISHED") {
+        throw new Error("Akses Ditolak: Materi yang sudah diterbitkan tidak boleh diedit langsung. Ajukan penarikan atau revisi melalui Admin.");
+      }
     }
 
     return materialRepository.update(id, data);
@@ -155,9 +153,6 @@ export class MaterialService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<boolean> {
-    if (requesterRole === "admin") {
-      throw new Error("Akses Ditolak: Admin menonaktifkan materi melalui kurasi; penghapusan permanen tidak diizinkan.");
-    }
     const existing = await materialRepository.getById(id);
     if (!existing) return false;
 

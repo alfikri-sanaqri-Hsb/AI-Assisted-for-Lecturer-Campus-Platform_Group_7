@@ -79,7 +79,7 @@ export function MentorMaterialAuthoring() {
       sortable: true,
       className: "text-center",
       render: (row) => (
-        <span className="font-semibold text-ink tabular-nums">{row.totalAccess.toLocaleString("id-ID")}x</span>
+        <span className="font-semibold text-ink tabular-nums">{(row.totalAccess ?? 0).toLocaleString("id-ID")}x</span>
       ),
     },
     {
@@ -185,6 +185,7 @@ export function MentorMaterialAuthoring() {
         description="Susun modul ringkasan teori, latihan soal, simpan draf, ajukan verifikasi ke administrator, dan perbaiki naskah yang ditolak."
         columns={columns}
         data={materials}
+        onRefresh={loadData}
         searchPlaceholder="Cari judul modul atau subtes..."
         searchKeys={["title", "subtest", "format", "summary"]}
         filters={[
@@ -221,10 +222,10 @@ export function MentorMaterialAuthoring() {
             <button
               type="button"
               onClick={() => setDetailItem(item)}
-              title="Lihat Detail Naskah & Riwayat"
+              title="Lihat Info Naskah & Riwayat"
               className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
             >
-              <Icon name="eye" className="size-4" />
+              <Icon name="info" className="size-4" />
             </button>
 
             {/* Tombol Ajukan ke Admin jika DRAFT atau REJECTED */}

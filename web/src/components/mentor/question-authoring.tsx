@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { BatchQuestionModal } from "@/components/shared/batch-question-modal";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/async-state";
 import { questionBankService } from "@/services";
@@ -18,6 +19,7 @@ export function MentorQuestionAuthoring() {
 
   // Modal Detail & Kunci
   const [detailItem, setDetailItem] = useState<QuestionBankItem | null>(null);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
 
   const loadData = async () => {
     try {
@@ -231,11 +233,23 @@ export function MentorQuestionAuthoring() {
 
   return (
     <>
+      <div className="mb-3 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setBatchModalOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200/70 hover:bg-brand-100 transition-colors cursor-pointer"
+        >
+          <Icon name="image" className="size-4" />
+          <span>Tambah Banyak Soal &amp; Unggah Gambar</span>
+        </button>
+      </div>
+
       <DataTable<QuestionBankItem>
         title="Bank Soal Akademik Saya"
         description="Susun butir soal UTBK, simpan draf, lakukan pengecekan duplikasi otomatis, ajukan kurasi ke administrator, dan perbaiki butir soal yang ditolak."
         columns={columns}
         data={questions}
+        onRefresh={loadData}
         searchPlaceholder="Cari kode soal, topik, atau narasi..."
         searchKeys={["code", "subtest", "topic", "questionText"]}
         filters={[
@@ -271,10 +285,10 @@ export function MentorQuestionAuthoring() {
             <button
               type="button"
               onClick={() => setDetailItem(item)}
-              title="Periksa Butir Soal & Kunci"
+              title="Lihat Info Butir Soal & Kunci"
               className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
             >
-              <Icon name="eye" className="size-4" />
+              <Icon name="info" className="size-4" />
             </button>
 
             {/* Tombol Ajukan ke Admin jika DRAFT atau REJECTED */}
@@ -292,6 +306,13 @@ export function MentorQuestionAuthoring() {
           </div>
         )}
         exportFileName="bank-soal-mentor"
+      />
+
+      <BatchQuestionModal
+        isOpen={batchModalOpen}
+        onClose={() => setBatchModalOpen(false)}
+        role="mentor"
+        onSaved={loadData}
       />
 
       {/* Modal Telaah Butir Soal Mentor */}

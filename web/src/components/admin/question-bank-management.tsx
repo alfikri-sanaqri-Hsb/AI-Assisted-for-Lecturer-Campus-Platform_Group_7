@@ -8,6 +8,7 @@ import {
   contentStatusLabel,
 } from "@/components/ui/data-table/content-status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { BatchQuestionModal } from "@/components/shared/batch-question-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
@@ -33,6 +34,7 @@ export function AdminQuestionBankManagement() {
 
   // Modal Detail Lengkap Soal (Teks, Opsi A-E, Pembahasan, Status Duplikasi)
   const [viewDetailItem, setViewDetailItem] = useState<QuestionBankItem | null>(null);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
 
   const loadData = async () => {
     try {
@@ -224,6 +226,36 @@ export function AdminQuestionBankManagement() {
     await loadData();
   };
 
+  const handleUpdateQuestion = async (id: string | number, values: Record<string, string | number>) => {
+    await questionBankService.updateQuestionContent(
+      String(id),
+      {
+        code: String(values.code),
+        subtest: String(values.subtest),
+        topic: String(values.topic),
+        difficulty: (values.difficulty as QuestionDifficulty) || "Sedang",
+        questionText: String(values.questionText),
+        options: [
+          { key: "A", text: String(values.optA || "Opsi A") },
+          { key: "B", text: String(values.optB || "Opsi B") },
+          { key: "C", text: String(values.optC || "Opsi C") },
+          { key: "D", text: String(values.optD || "Opsi D") },
+          { key: "E", text: String(values.optE || "Opsi E") },
+        ],
+        correctAnswer: (values.correctAnswer as "A" | "B" | "C" | "D" | "E") || "A",
+        explanation: String(values.explanation),
+        status: values.status as ContentStatus | undefined,
+      },
+      "admin"
+    );
+    await loadData();
+  };
+
+  const handleDeleteQuestion = async (id: string | number) => {
+    await questionBankService.deleteQuestion(String(id), "admin");
+    await loadData();
+  };
+
   const columns: ColumnDef<QuestionBankItem>[] = [
     {
       key: "code",
@@ -316,11 +348,23 @@ export function AdminQuestionBankManagement() {
         <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} />
       )}
 
+      <div className="mb-3 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setBatchModalOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200/70 hover:bg-brand-100 transition-colors cursor-pointer"
+        >
+          <Icon name="image" className="size-4" />
+          <span>Tambah Banyak Soal &amp; Unggah Gambar</span>
+        </button>
+      </div>
+
       <DataTable<QuestionBankItem>
         title="Repositori & Kurasi Bank Soal UTBK-SNBT"
         description="Periksa butir soal yang diajukan mentor, evaluasi kunci jawaban dan analisis duplikasi, setujui, terbitkan, atau tolak dengan catatan perbaikan."
         columns={columns}
         data={questions}
+        onRefresh={loadData}
         searchPlaceholder="Cari kode soal, topik, subtes, atau narasi..."
         searchKeys={["code", "subtest", "topic", "questionText", "authorName"]}
         filters={[
@@ -348,46 +392,36 @@ export function AdminQuestionBankManagement() {
         ]}
         formFields={questionFormFields}
         onItemCreate={handleCreateQuestion}
-        capabilities={{ create: true, edit: false, delete: false }}
+        onItemUpdate={handleUpdateQuestion}
+        onItemDelete={handleDeleteQuestion}
+        capabilities={{ create: true, edit: true, delete: true }}
         customRowActions={(item) => {
           const busy = isPending(item.id);
           return (
             <div className="flex items-center gap-1 mr-1">
-              {/* Tombol Lihat Detail Soal */}
+              {/* Tombol Info Butir Soal */}
               <button
                 type="button"
                 onClick={() => setViewDetailItem(item)}
-                title="Periksa Butir Soal & Kunci"
+                title="Lihat Info & Kunci Soal"
                 className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
               >
-                <Icon name="eye" className="size-4" />
+                <Icon name="info" className="size-4" />
               </button>
 
               {/* Aksi Verifikasi & Status untuk Admin */}
               {item.status === "DRAFT" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void handleApprove(item)}
-                    disabled={busy}
-                    aria-busy={busy || undefined}
-                    title="Setujui Soal"
-                    className="grid size-8 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Icon name="check" className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handlePublish(item)}
-                    disabled={busy}
-                    aria-busy={busy || undefined}
-                    title="Terbitkan Langsung"
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Icon name="check" className="size-3.5" />
-                    <span>Terbitkan</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => void handlePublish(item)}
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  title="Terbitkan Langsung"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Icon name="check" className="size-3.5" />
+                  <span>Terbitkan</span>
+                </button>
               )}
 
               {item.status === "SUBMITTED" && (
@@ -446,6 +480,13 @@ export function AdminQuestionBankManagement() {
           );
         }}
         exportFileName="bank-soal-admin"
+      />
+
+      <BatchQuestionModal
+        isOpen={batchModalOpen}
+        onClose={() => setBatchModalOpen(false)}
+        role="admin"
+        onSaved={loadData}
       />
 
       {/* Modal Telaah Rinci Butir Soal */}

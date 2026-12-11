@@ -22,8 +22,8 @@ export class TryoutService {
     data: Omit<TryoutPackage, "id" | "history" | "createdAt" | "updatedAt">,
     requesterRole: "admin" | "mentor"
   ): Promise<TryoutPackage> {
-    if (requesterRole !== "mentor") {
-      throw new Error("Akses Ditolak: Pembuatan paket TryOut merupakan kewenangan Mentor/Tim Akademik.");
+    if (requesterRole !== "mentor" && requesterRole !== "admin") {
+      throw new Error("Akses Ditolak: Peran tidak memiliki izin membuat paket TryOut.");
     }
     return tryoutRepository.create(data);
   }
@@ -38,19 +38,17 @@ export class TryoutService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<TryoutPackage> {
-    if (requesterRole === "admin") {
-      throw new Error("Akses Ditolak: Administrator tidak mengedit komposisi isi naskah paket akademik.");
-    }
-
     const existing = await tryoutRepository.getById(id);
     if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
 
-    if (!isApiDomain("tryouts") && existing.authorId !== mentorId) {
-      throw new Error("Akses Ditolak: Anda hanya berwenang mengedit paket yang Anda susun.");
-    }
+    if (requesterRole === "mentor") {
+      if (!isApiDomain("tryouts") && existing.authorId !== mentorId) {
+        throw new Error("Akses Ditolak: Anda hanya berwenang mengedit paket yang Anda susun.");
+      }
 
-    if (existing.status === "PUBLISHED") {
-      throw new Error("Akses Ditolak: Paket yang sudah diterbitkan tidak boleh diedit langsung oleh Mentor. Ajukan penarikan kepada Admin.");
+      if (existing.status === "PUBLISHED") {
+        throw new Error("Akses Ditolak: Paket yang sudah diterbitkan tidak boleh diedit langsung oleh Mentor. Ajukan penarikan kepada Admin.");
+      }
     }
 
     return tryoutRepository.update(id, data);
@@ -137,9 +135,6 @@ export class TryoutService {
    * Menghapus paket (Hanya diperbolehkan untuk draf atau paket ditolak).
    */
   async deleteTryout(id: string, requesterRole: "admin" | "mentor", mentorId?: string): Promise<boolean> {
-    if (requesterRole === "admin") {
-      throw new Error("Akses Ditolak: Admin mengelola status paket melalui kurasi; penghapusan permanen tidak diizinkan.");
-    }
     const existing = await tryoutRepository.getById(id);
     if (!existing) return false;
 

@@ -200,6 +200,7 @@ export function MentorTryoutAuthoring() {
         description="Susun paket simulasi UTBK, kelola alokasi subtes sebelum terbit, ajukan verifikasi ke administrator, atau ajukan penarikan untuk paket yang telah terbit."
         columns={columns}
         data={tryouts}
+        onRefresh={loadData}
         searchPlaceholder="Cari paket tryout, target batch, atau deskripsi..."
         searchKeys={["title", "targetBatch", "description"]}
         filters={[
@@ -215,21 +216,24 @@ export function MentorTryoutAuthoring() {
           },
         ]}
         formFields={formFields}
+        onCreate={handleCreate}
+        onUpdate={handleUpdate}
+        onDelete={handleDelete}
         onItemCreate={handleCreate}
         onItemUpdate={handleUpdate}
         onItemDelete={handleDelete}
         canEditRow={(item) => item.status !== "PUBLISHED"}
         canDeleteRow={(item) => item.status === "DRAFT" || item.status === "REJECTED"}
-        capabilities={{ delete: true }}
+        capabilities={{ create: true, edit: true, delete: true }}
         customRowActions={(item) => (
           <div className="flex items-center gap-1 mr-1">
             <button
               type="button"
               onClick={() => setDetailItem(item)}
-              title="Lihat Komposisi Subtes"
+              title="Lihat Info Komposisi Subtes"
               className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
             >
-              <Icon name="eye" className="size-4" />
+              <Icon name="info" className="size-4" />
             </button>
 
             {/* Tombol Ajukan ke Admin jika DRAFT atau REJECTED */}

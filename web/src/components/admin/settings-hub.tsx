@@ -6,6 +6,7 @@ import { settingsService } from "@/services";
 import { formatDateTimeId } from "@/lib/format";
 import type { AdminSettings, AuditLog } from "@/types";
 import { ErrorState } from "@/components/ui/async-state";
+import { AccountProfileSettings } from "@/components/settings/account-profile-settings";
 
 export function AdminSettingsHub() {
   const [settings, setSettings] = useState<AdminSettings | null>(null);
@@ -66,6 +67,9 @@ export function AdminSettingsHub() {
           <span>Pengaturan platform berhasil disimpan ke repositori.</span>
         </div>
       )}
+
+      {/* Profil Admin, Foto & Ubah Kata Sandi */}
+      <AccountProfileSettings />
 
       {/* Formulir Konfigurasi Operasional */}
       <form onSubmit={handleSave} className="glass-container rounded-card p-5 sm:p-6 shadow-glass space-y-5">

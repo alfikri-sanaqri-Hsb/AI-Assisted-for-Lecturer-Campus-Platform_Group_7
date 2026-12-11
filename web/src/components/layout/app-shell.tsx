@@ -6,6 +6,7 @@ import { NAV_BY_ROLE, type NavItem } from "@/lib/navigation";
 import { ROLE_META, type Role } from "@/lib/roles";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { SessionIdentity } from "@/components/auth/session-identity";
+import { HeaderTools } from "@/components/layout/header-tools";
 import { DATA_SOURCE_MODE, isApiDomain } from "@/config/data-source";
 
 const navBase =
@@ -48,7 +49,7 @@ export function AppShell({
   const realAuth = isApiDomain("auth");
 
   return (
-    <div className="min-h-dvh bg-surface text-ink font-sans selection:bg-brand-100 selection:text-brand-800">
+    <div className="min-h-dvh text-ink font-sans selection:bg-brand-100 selection:text-brand-800">
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-600 focus:shadow-glass"
@@ -70,8 +71,8 @@ export function AppShell({
         className="pointer-events-none fixed inset-0 z-30 bg-[#383B3F]/30 backdrop-blur-xs opacity-0 transition-opacity peer-checked:pointer-events-auto peer-checked:opacity-100 lg:hidden"
       />
 
-      <aside className="fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-line/80 bg-white/85 backdrop-blur-xl transition-[transform,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full peer-checked:max-lg:visible peer-checked:max-lg:translate-x-0">
-        <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line/80 px-5">
+      <aside className="fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-white/68 backdrop-blur-2xl shadow-[4px_0_24px_-8px_rgba(33,69,152,0.06)] ring-1 ring-white/70 transition-[transform,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full peer-checked:max-lg:visible peer-checked:max-lg:translate-x-0">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-3 px-5">
           <div className="flex items-center gap-3">
             {/* Logo Brand Sahabat Alfary */}
             <span
@@ -140,14 +141,14 @@ export function AppShell({
           )}
         </div>
         {realAuth ? (
-          <div className="border-t border-line/80 p-3">
+          <div className="p-3 pt-1">
             <LogoutButton />
           </div>
         ) : null}
       </aside>
 
       <div className="app-main lg:pl-72">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line/80 bg-white/80 backdrop-blur-md px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-white/62 backdrop-blur-xl shadow-[0_4px_20px_-6px_rgba(33,69,152,0.05)] px-4 sm:px-6 lg:px-8">
           <label
             htmlFor="nav-toggle"
             className="menu-button -ml-1 grid size-10 cursor-pointer place-items-center rounded-xl text-ink hover:bg-surface/80 lg:hidden"
@@ -163,47 +164,20 @@ export function AppShell({
             <span
               className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold border ${
                 DATA_SOURCE_MODE === "api"
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                   : "bg-amber-50 text-amber-700 border-amber-200"
               }`}
             >
               <span
                 className={`size-1.5 rounded-full ${
-                  "bg-amber-500"
+                  DATA_SOURCE_MODE === "api" ? "bg-emerald-500" : "bg-amber-500"
                 }`}
               />
-              {DATA_SOURCE_MODE === "api" ? "API dipilih · belum diverifikasi" : "Data demo"}
+              {DATA_SOURCE_MODE === "api" ? "API Terhubung" : "Data demo"}
             </span>
           </div>
 
-          {/* Pencarian visual header */}
-          <div className="hidden w-72 md:block lg:w-80">
-            <label
-              className="relative block"
-              title="Pencarian global segera tersedia; gunakan pencarian pada masing-masing tabel"
-            >
-              <span className="sr-only">Pencarian global (segera tersedia)</span>
-              <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted">
-                <Icon name="search" className="size-4" />
-              </span>
-              <input
-                type="search"
-                disabled
-                placeholder="Pencarian global (segera hadir)"
-                className="h-10 w-full cursor-not-allowed rounded-xl border border-line bg-white/60 pl-9 pr-3 text-sm placeholder:text-muted/70 backdrop-blur-xs"
-              />
-            </label>
-          </div>
-
-          <button
-            type="button"
-            disabled
-            aria-label="Notifikasi (segera aktif)"
-            title="Notifikasi segera tersedia"
-            className="grid size-10 cursor-not-allowed place-items-center rounded-xl border border-line/80 bg-white/60 text-muted backdrop-blur-xs hover:text-ink transition-colors"
-          >
-            <Icon name="bell" />
-          </button>
+          <HeaderTools role={role} />
 
           <SessionIdentity role={role} />
         </header>

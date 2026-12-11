@@ -57,12 +57,19 @@ export function mapStudentListItem(value: unknown): StudentListItem {
     return invalidStudentListItem();
   }
 
+  const schoolText = nullableText(school);
+  const majorText = nullableText(targetMajor);
+  const phoneText = typeof value.phone === "string" && value.phone.trim() !== "" ? value.phone : undefined;
+
   return {
     id: String(id),
     name,
     email,
-    university: nullableText(school),
-    targetLabel: nullableText(targetMajor),
+    phone: phoneText,
+    school: schoolText ?? undefined,
+    university: schoolText,
+    targetMajor: majorText ?? undefined,
+    targetLabel: majorText,
     status: mapStatus(status),
     tryoutCount: mappedTryoutCount,
     avgScore: avgScore === null ? null : databaseNumber(avgScore),

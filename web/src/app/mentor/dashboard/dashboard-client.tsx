@@ -1,13 +1,14 @@
 "use client";
 import { formatDateId } from "@/lib/format";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { WelcomeBanner } from "@/components/dashboard/welcome-banner";
 import { SimulationBanner } from "@/components/dashboard/simulation-badge";
 import { StatSection } from "@/components/dashboard/stat-section";
 import { ContentFlowPanel } from "@/components/dashboard/content-flow-panel";
+import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { dashboardService } from "@/services";
 import { sessionStore } from "@/lib/auth/session";
@@ -16,11 +17,19 @@ import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
 export default function MentorDashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof dashboardService.getMentorDashboardMetrics>> | null>(null);
   const [error, setError] = useState(false);
+  const [showAuthorityModal, setShowAuthorityModal] = useState(false);
 
-  useEffect(() => {
+  const loadMetrics = useCallback(() => {
     const mentorId = String(sessionStore.get()?.id ?? ACTIVE_MOCK_MENTOR.id);
     dashboardService.getMentorDashboardMetrics(mentorId).then(setData).catch(() => setError(true));
   }, []);
+
+  useEffect(() => {
+    loadMetrics();
+    const onFocus = () => loadMetrics();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [loadMetrics]);
 
   if (error) return <p role="alert" className="p-6 text-sm text-rose-700">Ringkasan dashboard gagal dimuat. Silakan muat ulang halaman.</p>;
   if (!data) return <p role="status" className="p-6 text-sm text-muted">Memuat ringkasan dashboard…</p>;
@@ -64,6 +73,28 @@ export default function MentorDashboardPage() {
       />
 
       <SimulationBanner />
+
+      {/* Notifikasi Kewenangan Mentor */}
+      <div className="glass-container flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs">
+        <div className="flex items-center gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100/80">
+            <Icon name="info" className="size-4" />
+          </span>
+          <div>
+            <p className="font-semibold text-ink">Kewenangan Pembuatan Materi, Bank Soal &amp; Paket TryOut</p>
+            <p className="text-muted">
+              Akses pembuatan konten akademik diatur oleh Administrator. Ajukan materi, soal, atau tryout untuk ditinjau sebelum terbit.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAuthorityModal(true)}
+          className="rounded-xl bg-brand-50 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-100 transition-colors cursor-pointer"
+        >
+          Lihat Rincian Kewenangan
+        </button>
+      </div>
 
       <WelcomeBanner
         id="judul-sambutan-mentor"
@@ -156,7 +187,7 @@ export default function MentorDashboardPage() {
                 <p className="font-semibold text-ink group-hover:text-brand-600 transition-colors">
                   Jadwal Sesi Saya
                 </p>
-                <p className="text-xs text-muted">{data.upcomingSchedules === null ? "Belum tersedia" : `${data.upcomingSchedules.length} agenda terdekat`}</p>
+                <p className="text-xs text-muted">{data.upcomingSchedules === null ? "Belum tersedia" : `${data.upcomingSchedules.length} total jadwal sesi`}</p>
               </div>
             </div>
             <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
@@ -175,49 +206,50 @@ export default function MentorDashboardPage() {
             description="Naskah modul materi dan paket soal yang Anda ajukan akan diverifikasi oleh administrator sebelum diterbitkan secara publik."
           />
 
-          {/* Agenda Bimbingan Mendatang */}
-          <div className="rounded-card border border-line/80 bg-white/70 p-5 shadow-glass backdrop-blur-md">
-            <div className="flex items-center justify-between border-b border-line/60 pb-3">
+          {/* Semua Jadwal Sesi Mentor */}
+          <div className="glass-container rounded-card p-5">
+            <div className="flex items-center justify-between pb-3">
               <div>
-                <h3 className="font-bold text-ink">Jadwal Sesi Mendatang Saya</h3>
-                <p className="text-xs text-muted">Jadwal tatap muka daring dan bimbingan intensif yang ditetapkan Admin.</p>
+                <h3 className="font-bold text-ink">Semua Jadwal Sesi Saya</h3>
+                <p className="text-xs text-muted">Seluruh jadwal tatap muka daring dan bimbingan yang dimiliki akun Anda.</p>
               </div>
               <Link
                 href="/mentor/schedules"
                 className="text-xs font-semibold text-brand-600 hover:underline"
               >
-                Lihat Semua Jadwal &rarr;
+                Kelola Jadwal &rarr;
               </Link>
             </div>
 
-            <div className="mt-3 divide-y divide-line/60">
+            <div className="mt-2 space-y-2">
               {data.upcomingSchedules === null ? (
                 <p className="py-4 text-center text-xs text-muted">Belum tersedia</p>
               ) : data.upcomingSchedules.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted">Belum ada agenda bimbingan terdekat.</p>
+                <p className="py-4 text-center text-xs text-muted">Belum ada jadwal sesi yang ditetapkan untuk Anda.</p>
               ) : (
                 data.upcomingSchedules?.map((sch) => (
-                  <div key={sch.id} className="flex items-center justify-between py-2.5 text-xs">
+                  <div key={sch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/60 px-3.5 py-2.5 text-xs ring-1 ring-white/80">
                     <div>
                       <p className="font-semibold text-ink">{sch.title}</p>
                       <p className="text-muted">
                         {formatDateId(sch.date)} &bull; {sch.startTime} - {sch.endTime} WIB &bull; {sch.platform}
                       </p>
                     </div>
-                    {sch.meetUrl ? (
-                      <a
-                        href={sch.meetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg bg-brand-500 hover:bg-brand-600 px-3 py-1 font-semibold text-white transition-colors"
-                      >
-                        Buka Sesi
-                      </a>
-                    ) : (
-                      <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-600 font-medium">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg bg-slate-100/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                         {sch.status}
                       </span>
-                    )}
+                      {sch.meetUrl && (
+                        <a
+                          href={sch.meetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-brand-500 hover:bg-brand-600 px-3 py-1 font-semibold text-white transition-colors"
+                        >
+                          Buka Sesi
+                        </a>
+                      )}
+                    </div>
                   </div>
                 ))
               )}
@@ -275,6 +307,43 @@ export default function MentorDashboardPage() {
           </div>
         </div>
       </div>
+
+      <GlassModal
+        isOpen={showAuthorityModal}
+        onClose={() => setShowAuthorityModal(false)}
+        title="Kewenangan Pembuatan Konten Mentor"
+        subtitle="Rincian hak akses pembuatan materi pembelajaran, bank soal, dan paket tryout untuk akun mentor."
+      >
+        <div className="space-y-3 text-xs text-ink">
+          <div className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
+            <p className="font-bold text-brand-800">1. Materi Pembelajaran</p>
+            <p className="mt-1 text-muted">
+              Mentor dapat menyusun draf materi, mengedit draf/revisi, serta mengajukan ke Admin untuk diterbitkan. Akses pembuatan aktif apabila izin <span className="font-semibold text-ink">Buat Materi</span> diaktifkan oleh Admin.
+            </p>
+          </div>
+          <div className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
+            <p className="font-bold text-brand-800">2. Bank Soal UTBK-SNBT</p>
+            <p className="mt-1 text-muted">
+              Mentor dapat membuat butir soal baru (Pilihan Ganda / Isian Singkat) dan mengajukannya untuk kurasi. Aktif apabila izin <span className="font-semibold text-ink">Buat Soal</span> diberikan Admin.
+            </p>
+          </div>
+          <div className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
+            <p className="font-bold text-brand-800">3. Paket TryOut</p>
+            <p className="mt-1 text-muted">
+              Mentor dapat menyusun paket tryout simulasi dan mengajukannya ke Admin apabila izin <span className="font-semibold text-ink">Buat TryOut</span> diaktifkan di menu Daftar Mentor Admin.
+            </p>
+          </div>
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setShowAuthorityModal(false)}
+              className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600 transition-colors cursor-pointer"
+            >
+              Mengerti
+            </button>
+          </div>
+        </div>
+      </GlassModal>
     </div>
   );
 }

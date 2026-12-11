@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Icon } from "@/components/ui/icon";
 import { settingsService } from "@/services";
 import type { MentorProfile } from "@/types";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
 import { isApiDomain } from "@/config/data-source";
 import { request as fetchApi } from "@/lib/api/http";
+import { uploadFile } from "@/lib/api/upload";
 import { ErrorState } from "@/components/ui/async-state";
 import { sessionStore } from "@/lib/auth/session";
 import { formatRating } from "@/lib/format";
@@ -19,6 +20,29 @@ export function MentorProfileView() {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState(() => sessionStore.get()?.avatarUrl || "");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setSaveError(null);
+    try {
+      const uploaded = await uploadFile(file, "profile");
+      setAvatarUrl(uploaded.url);
+      const current = sessionStore.get();
+      if (current) sessionStore.set({ ...current, avatarUrl: uploaded.url });
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Gagal mengunggah foto profil.");
+    } finally {
+      setUploadingPhoto(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
 
   const realAuth = isApiDomain("auth");
 
@@ -171,13 +195,38 @@ export function MentorProfileView() {
       <div className="lg:col-span-1 space-y-5">
         <div className="glass-container rounded-card p-6 shadow-glass text-center">
           <div className="relative mx-auto size-24">
-            <span className="grid size-24 place-items-center rounded-3xl bg-brand-500 text-2xl font-bold text-white shadow-xl shadow-brand-500/25">
-              {profile.name.slice(0, 2).toUpperCase()}
-            </span>
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={profile.name}
+                className="size-24 rounded-3xl object-cover shadow-xl ring-2 ring-white"
+              />
+            ) : (
+              <span className="grid size-24 place-items-center rounded-3xl bg-brand-500 text-2xl font-bold text-white shadow-xl shadow-brand-500/25">
+                {profile.name.slice(0, 2).toUpperCase()}
+              </span>
+            )}
             <span className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full bg-emerald-500 text-white ring-4 ring-white">
               <Icon name="check" className="size-4" />
             </span>
           </div>
+
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handlePhotoUpload}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploadingPhoto}
+            onClick={() => photoInputRef.current?.click()}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Icon name="upload" className="size-3.5" />
+            <span>{uploadingPhoto ? "Mengunggah..." : "Unggah / Ganti Foto"}</span>
+          </button>
 
           <h2 className="mt-4 text-base font-bold text-ink">{profile.name}</h2>
           <p className="text-xs text-brand-600 font-semibold">{profile.title || "Mentor Akademik"}</p>

@@ -149,6 +149,14 @@ export function AdminMentorManagement() {
       validate: validatePhone,
     },
     {
+      name: "password",
+      label: "Kata Sandi Akun Mentor",
+      type: "text",
+      placeholder: "Minimal 8 karakter (kosongkan = Mentor123)",
+      helpText: "Dipakai saat mentor baru login pertama kali ke Panel Mentor.",
+      validate: (value) => (value.length > 0 && value.length < 8 ? "Kata sandi minimal 8 karakter." : null),
+    },
+    {
       name: "subject",
       label: "Spesialisasi Subtes",
       type: "select",
@@ -183,6 +191,7 @@ export function AdminMentorManagement() {
         name: String(newFields.name),
         email: String(newFields.email),
         phone: String(newFields.phone || "-"),
+        ...(newFields.password ? { password: String(newFields.password) } : {}),
         subject: String(newFields.subject),
         status: (newFields.status as MentorStatus) || "Aktif",
         assignedStudentsCount: null,
@@ -225,6 +234,7 @@ export function AdminMentorManagement() {
         description="Kelola data mentor, spesialisasi subtes pengajaran, atur kewenangan konten akademik, dan pantau status aktif."
         columns={columns}
         data={mentors}
+        onRefresh={loadData}
         searchPlaceholder="Cari mentor, email, atau subtes..."
         searchKeys={["name", "email", "subject"]}
         filters={[

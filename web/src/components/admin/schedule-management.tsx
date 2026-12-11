@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { Icon } from "@/components/ui/icon";
@@ -9,7 +9,7 @@ import type { ScheduleItem, Mentor, ScheduleType, ScheduleStatus } from "@/types
 import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 import { ErrorState } from "@/components/ui/async-state";
 import { formatDateId } from "@/lib/format";
-import { isApiDomain } from "@/config/data-source";
+import { resolveRealtimeScheduleStatus } from "@/lib/schedule-status";
 import {
   SCHEDULE_CLOSE_TIME,
   SCHEDULE_OPEN_TIME,
@@ -20,11 +20,21 @@ import {
 } from "@/lib/validation/schedule";
 
 export function AdminScheduleManagement() {
-  const scheduleApiReadOnly = isApiDomain("schedules");
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [mentors, setMentors] = useState<Mentor[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const realtimeSchedules = useMemo(
+    () => schedules.map((item) => ({ ...item, status: resolveRealtimeScheduleStatus(item, nowMs) })),
+    [schedules, nowMs],
+  );
 
   const loadData = async () => {
     try {
@@ -241,7 +251,7 @@ export function AdminScheduleManagement() {
       },
       "admin"
     );
-    void loadData();
+    await loadData();
   };
 
   const handleUpdate = async (id: string | number, updated: Record<string, string | number>) => {
@@ -251,12 +261,12 @@ export function AdminScheduleManagement() {
       patch.mentorName = findMentor(String(updated.mentorId)).name;
     }
     await scheduleService.updateSchedule(String(id), patch, "admin");
-    void loadData();
+    await loadData();
   };
 
   const handleDelete = async (id: string | number) => {
     await scheduleService.deleteSchedule(String(id), "admin");
-    void loadData();
+    await loadData();
   };
 
   if (loadError) return <ErrorState message={loadError} onRetry={() => { setLoadError(null); void loadData(); }} />;
@@ -280,13 +290,12 @@ export function AdminScheduleManagement() {
         </div>
       </div>
 
-      {scheduleApiReadOnly && <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Jadwal API ditampilkan sebagai baca-saja sampai method perubahan dan kontrak konflik jadwal dikonfirmasi.</p>}
       <DataTable<ScheduleItem>
         title="Jadwal Akademik & Mentoring Sahabat Alfary"
         description="Atur jadwal kelas daring, sesi konsultasi bimbingan, briefing mentor, dan waktu simulasi tryout nasional."
         columns={columns}
-        data={schedules}
-        mode={scheduleApiReadOnly ? "controlled" : "local"}
+        data={realtimeSchedules}
+        onRefresh={loadData}
         searchPlaceholder="Cari nama agenda, mentor, atau tanggal..."
         searchKeys={["title", "mentorName", "date", "platform", "notes"]}
         filters={[
@@ -312,10 +321,13 @@ export function AdminScheduleManagement() {
           },
         ]}
         formFields={formFields}
-        onItemCreate={scheduleApiReadOnly ? undefined : handleCreate}
-        onItemUpdate={scheduleApiReadOnly ? undefined : handleUpdate}
-        onItemDelete={scheduleApiReadOnly ? undefined : handleDelete}
-        capabilities={scheduleApiReadOnly ? { create: false, edit: false, delete: false, export: false } : { delete: true }}
+        onCreate={handleCreate}
+        onUpdate={handleUpdate}
+        onDelete={handleDelete}
+        onItemCreate={handleCreate}
+        onItemUpdate={handleUpdate}
+        onItemDelete={handleDelete}
+        capabilities={{ create: true, edit: true, delete: true }}
         fieldLabels={{
           title: "Nama Agenda",
           type: "Tipe Agenda",

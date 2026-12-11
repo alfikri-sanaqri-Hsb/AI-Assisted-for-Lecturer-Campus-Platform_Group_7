@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
@@ -63,7 +64,20 @@ export function AdminContentReviewHub() {
       "Administrator Alfary",
       "Dinonaktifkan sementara dari akses publik."
     );
-    loadData();
+    await loadData();
+  };
+
+  const handleDelete = async (id: string | number) => {
+    const target = items.find((i) => i.id === String(id));
+    if (!target) return;
+    await contentReviewService.deleteItem(target);
+    await loadData();
+  };
+
+  const getEditHref = (item: UnifiedReviewItem) => {
+    if (item.contentType === "MATERI") return "/admin/materials";
+    if (item.contentType === "BANK_SOAL") return "/admin/question-bank";
+    return "/admin/tryout-packages";
   };
 
   const columns: ColumnDef<UnifiedReviewItem>[] = [
@@ -124,7 +138,9 @@ export function AdminContentReviewHub() {
         description="Antrean terpadu untuk evaluasi naskah materi, butir bank soal, dan paket tryout sebelum diterbitkan ke aplikasi siswa."
         columns={columns}
         data={items}
-        initialFilters={{ status: "SUBMITTED" }}
+        onRefresh={loadData}
+        onItemDelete={handleDelete}
+        onDelete={handleDelete}
         searchPlaceholder="Cari judul konten, mentor pengunggah, atau subtes..."
         searchKeys={["title", "author", "subtest", "summary"]}
         filters={[
@@ -132,6 +148,7 @@ export function AdminContentReviewHub() {
             key: "status",
             label: "Status Peninjauan",
             options: [
+              { label: "Draf (DRAFT)", value: "DRAFT" },
               { label: "Menunggu Verifikasi (SUBMITTED)", value: "SUBMITTED" },
               { label: "Disetujui (APPROVED)", value: "APPROVED" },
               { label: "Diterbitkan (PUBLISHED)", value: "PUBLISHED" },
@@ -149,18 +166,27 @@ export function AdminContentReviewHub() {
             ],
           },
         ]}
-        capabilities={{ delete: false }}
+        capabilities={{ create: false, edit: false, delete: true }}
         customRowActions={(item) => (
           <div className="flex items-center gap-1 mr-1">
-            {/* Tombol Telaah Rinci */}
+            {/* Tombol Info & Telaah Isi Lengkap */}
             <button
               type="button"
               onClick={() => setDetailTarget(item)}
-              title="Telaah Detail & Riwayat Kurasi"
+              title="Lihat Info & Isi Keseluruhan Konten"
               className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
             >
-              <Icon name="eye" className="size-4" />
+              <Icon name="info" className="size-4" />
             </button>
+
+            {/* Tombol Edit ke Halaman Sumber */}
+            <Link
+              href={getEditHref(item)}
+              title="Kelola / Edit Konten"
+              className="grid size-8 place-items-center rounded-lg text-amber-600 hover:bg-amber-50 transition-colors"
+            >
+              <Icon name="edit" className="size-4" />
+            </Link>
 
             {/* Aksi Verifikasi untuk Status SUBMITTED */}
             {item.status === "SUBMITTED" && (
@@ -187,15 +213,15 @@ export function AdminContentReviewHub() {
               </>
             )}
 
-            {item.status === "APPROVED" && (
+            {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
               <button
                 type="button"
                 onClick={() => handlePublish(item)}
-                title="Terbitkan ke Aplikasi Siswa"
+                title={item.status === "DEACTIVATED" ? "Aktifkan & Terbitkan Kembali" : "Terbitkan ke Aplikasi Siswa"}
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors"
               >
                 <Icon name="check" className="size-3.5" />
-                <span>Terbitkan</span>
+                <span>{item.status === "DEACTIVATED" ? "Aktifkan" : "Terbitkan"}</span>
               </button>
             )}
 
@@ -233,8 +259,8 @@ export function AdminContentReviewHub() {
             )}
 
             <div className="rounded-xl border border-line/80 bg-white/70 p-4">
-              <p className="font-bold text-muted text-xs uppercase tracking-wider mb-1">Ringkasan / Isi Naskah:</p>
-              <p className="text-ink leading-relaxed whitespace-pre-wrap">{detailTarget.summary}</p>
+              <p className="font-bold text-muted text-xs uppercase tracking-wider mb-1">Isi Keseluruhan Konten:</p>
+              <p className="text-ink leading-relaxed whitespace-pre-wrap">{detailTarget.fullContent || detailTarget.summary}</p>
             </div>
 
             {/* Rincian Tambahan */}

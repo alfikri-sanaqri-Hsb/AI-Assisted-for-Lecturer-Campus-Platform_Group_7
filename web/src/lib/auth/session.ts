@@ -10,6 +10,7 @@ export type Session = {
   id: number;
   email: string;
   displayName?: string;
+  avatarUrl?: string;
 };
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -55,7 +56,7 @@ function parseSession(raw: string): Session | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
-    const { token, role, id, email, displayName } = value as Record<string, unknown>;
+    const { token, role, id, email, displayName, avatarUrl } = value as Record<string, unknown>;
     if (
       typeof token !== "string" ||
       token === "" ||
@@ -73,6 +74,9 @@ function parseSession(raw: string): Session | null {
       email,
       ...(typeof displayName === "string" && displayName.trim() !== ""
         ? { displayName }
+        : {}),
+      ...(typeof avatarUrl === "string" && avatarUrl.trim() !== ""
+        ? { avatarUrl }
         : {}),
     };
   } catch {

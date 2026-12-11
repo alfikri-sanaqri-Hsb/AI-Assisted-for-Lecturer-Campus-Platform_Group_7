@@ -4,13 +4,14 @@ import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { TryoutSubtestModal } from "@/components/admin/tryout-subtest-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
 import { tryoutService } from "@/services";
 import { MOCK_IDENTITIES } from "@/config/mock-identities";
-import type { TryoutPackage } from "@/types";
-import type { ColumnDef } from "@/components/ui/data-table/types";
+import type { ContentStatus, TryoutPackage } from "@/types";
+import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 
 const ADMIN_NAME = MOCK_IDENTITIES.admin.name;
 
@@ -26,6 +27,7 @@ export function AdminTryoutManagement() {
 
   // Modal Rincian Subtes
   const [viewItem, setViewItem] = useState<TryoutPackage | null>(null);
+  const [subtestTarget, setSubtestTarget] = useState<TryoutPackage | null>(null);
 
   const loadData = async () => {
     try {
@@ -95,6 +97,66 @@ export function AdminTryoutManagement() {
       },
       { successMessage: `Paket "${item.title}" dinonaktifkan.` },
     );
+
+  const tryoutFormFields: FormField[] = [
+    { name: "title", label: "Judul Paket TryOut", type: "text", required: true, placeholder: "Contoh: TryOut Akbar SNBT Gelombang 1" },
+    { name: "targetBatch", label: "Target Batch / Gelombang", type: "text", required: true, placeholder: "Contoh: SNBT 2026" },
+    { name: "description", label: "Deskripsi Paket", type: "textarea", required: true, placeholder: "Ringkasan cakupan dan tujuan paket tryout..." },
+    { name: "durationMinutes", label: "Total Durasi (menit)", type: "number", required: true, min: 15, max: 300, defaultValue: 195 },
+    { name: "totalQuestions", label: "Total Butir Soal", type: "number", required: true, min: 1, max: 300, defaultValue: 155 },
+    {
+      name: "status",
+      label: "Status Awal",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Simpan sebagai Draf (DRAFT)", value: "DRAFT" },
+        { label: "Langsung Terbitkan (PUBLISHED)", value: "PUBLISHED" },
+      ],
+      defaultValue: "DRAFT",
+    },
+  ];
+
+  const handleCreateTryout = async (values: Record<string, string | number>) => {
+    await tryoutService.createTryoutPackage(
+      {
+        title: String(values.title),
+        targetBatch: String(values.targetBatch || "SNBT 2026"),
+        description: String(values.description || ""),
+        durationMinutes: Number(values.durationMinutes) || 195,
+        totalQuestions: Number(values.totalQuestions) || 155,
+        subtests: [],
+        questionIds: [],
+        authorId: MOCK_IDENTITIES.admin.id,
+        authorName: ADMIN_NAME,
+        status: (values.status as ContentStatus) || "DRAFT",
+        isActive: values.status === "PUBLISHED",
+      },
+      "admin",
+    );
+    await loadData();
+  };
+
+  const handleUpdateTryout = async (id: string | number, values: Record<string, string | number>) => {
+    await tryoutService.updateTryoutContent(
+      String(id),
+      {
+        title: String(values.title),
+        targetBatch: String(values.targetBatch || "SNBT 2026"),
+        description: String(values.description || ""),
+        durationMinutes: Number(values.durationMinutes) || 195,
+        totalQuestions: Number(values.totalQuestions) || 155,
+        status: values.status as ContentStatus | undefined,
+      },
+      "admin",
+    );
+    await loadData();
+  };
+
+  const handleDeleteTryout = async (id: string | number) => {
+    await tryoutService.deleteTryout(String(id), "admin");
+    await loadData();
+  };
 
   const columns: ColumnDef<TryoutPackage>[] = [
     {
@@ -166,6 +228,7 @@ export function AdminTryoutManagement() {
         description="Periksa komposisi paket simulasi, bobot subtes, setujui permohonan penerbitan, atau tangani permohonan penarikan paket dari mentor."
         columns={columns}
         data={tryouts}
+        onRefresh={loadData}
         searchPlaceholder="Cari judul tryout, target batch, atau mentor..."
         searchKeys={["title", "targetBatch", "authorName", "description"]}
         filters={[
@@ -181,49 +244,69 @@ export function AdminTryoutManagement() {
             ],
           },
         ]}
-        capabilities={{ delete: false }}
+        formFields={tryoutFormFields}
+        onCreate={handleCreateTryout}
+        onUpdate={handleUpdateTryout}
+        onDelete={handleDeleteTryout}
+        onItemCreate={handleCreateTryout}
+        onItemUpdate={handleUpdateTryout}
+        onItemDelete={handleDeleteTryout}
+        capabilities={{ create: true, edit: true, delete: true }}
         customRowActions={(item) => {
           const busy = isPending(item.id);
           return (
             <div className="flex items-center gap-1 mr-1">
-              {/* Tombol Lihat Komposisi Subtes */}
+              {/* Tombol Info Komposisi Subtes */}
               <button
                 type="button"
                 onClick={() => setViewItem(item)}
-                title="Lihat Komposisi Subtes & Rincian"
+                title="Lihat Info Komposisi Subtes & Rincian"
                 className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
               >
-                <Icon name="eye" className="size-4" />
+                <Icon name="info" className="size-4" />
               </button>
 
-              {/* Aksi Verifikasi untuk Admin */}
-              {item.status === "SUBMITTED" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void handleApprove(item)}
-                    disabled={busy}
-                    title="Setujui Paket"
-                    className="grid size-8 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-50"
-                  >
-                    <Icon name="check" className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRejectItem(item);
-                      setRejectionReason("");
-                    }}
-                    disabled={busy}
-                    title="Tolak Paket dengan Alasan"
-                    className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
-                  >
-                    <Icon name="close" className="size-4" />
-                  </button>
-                </>
+              {/* Tombol Kelola Subtes & Susun Soal */}
+              <button
+                type="button"
+                onClick={() => setSubtestTarget(item)}
+                title="Kelola Subtes & Masukkan Soal Terbit"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 px-2 py-1 text-xs font-semibold ring-1 ring-brand-200/70 transition-colors"
+              >
+                <Icon name="clipboard" className="size-3.5" />
+                <span>Subtes</span>
+              </button>
+
+              {/* Aksi Revisi / Tolak dengan Alasan (tersedia untuk SUBMITTED, DRAFT, APPROVED) */}
+              {(item.status === "SUBMITTED" || item.status === "DRAFT" || item.status === "APPROVED") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectItem(item);
+                    setRejectionReason("");
+                  }}
+                  disabled={busy}
+                  title="Revisi / Tolak Paket dengan Alasan"
+                  className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                >
+                  <Icon name="close" className="size-4" />
+                </button>
               )}
 
-              {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED") && (
+              {/* Aksi Setujui untuk SUBMITTED */}
+              {item.status === "SUBMITTED" && (
+                <button
+                  type="button"
+                  onClick={() => void handleApprove(item)}
+                  disabled={busy}
+                  title="Setujui Paket"
+                  className="grid size-8 place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-50"
+                >
+                  <Icon name="check" className="size-4" />
+                </button>
+              )}
+
+              {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
                 <button
                   type="button"
                   onClick={() => void handlePublish(item)}
@@ -252,6 +335,12 @@ export function AdminTryoutManagement() {
           );
         }}
         exportFileName="paket-tryout-admin"
+      />
+
+      <TryoutSubtestModal
+        tryout={subtestTarget}
+        onClose={() => setSubtestTarget(null)}
+        onChanged={loadData}
       />
 
       {/* Modal Komposisi Subtes Paket Tryout */}

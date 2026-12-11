@@ -13,7 +13,7 @@ export default function AdminStudentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Manajemen Siswa"
-        description="Kelola akun siswa terdaftar, ubah status, pantau target jurusan PTN, dan kelola data master siswa."
+        description="Kelola akun siswa yang mendaftar mandiri melalui aplikasi Mobile Sahabat Alfary, verifikasi atau nonaktifkan akun, serta pantau progres belajar siswa."
       />
       <SimulationBanner />
       <AdminStudentManagement />

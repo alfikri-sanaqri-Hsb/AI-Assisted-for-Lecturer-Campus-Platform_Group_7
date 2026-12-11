@@ -46,6 +46,8 @@ export function LoginForm() {
   useEffect(() => {
     if (sessionRole === "admin" || sessionRole === "mentor") {
       router.replace(ROLE_META[sessionRole].dashboardHref);
+    } else if (sessionRole === "none") {
+      setSubmitting(false);
     }
   }, [router, sessionRole]);
 

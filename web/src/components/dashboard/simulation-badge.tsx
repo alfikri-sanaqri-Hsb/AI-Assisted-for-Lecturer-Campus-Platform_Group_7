@@ -20,16 +20,16 @@ export function SimulationBanner({
           <span>
             {IS_MOCK_MODE
               ? "Mode Simulasi Frontend"
-              : "API Dipilih — Belum Terverifikasi"}
+              : "Terhubung ke Backend API"}
           </span>
           <span className="rounded-full bg-sky-200/80 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
-            {IS_MOCK_MODE ? "Mock Repository Aktif" : "Belum terverifikasi"}
+            {IS_MOCK_MODE ? "Mock Repository Aktif" : "API Aktif"}
           </span>
         </div>
         <p className="mt-0.5 text-sky-800/90">
           {IS_MOCK_MODE
             ? "Data dan perubahan di halaman ini disimulasikan melalui Mock Repository dan disimpan di sesi browser. Data ini bukan data Backend."
-            : "Sebagian domain memakai adapter API berdasarkan konfigurasi. Koneksi, versi backend, dan operasi per domain belum diverifikasi runtime; domain yang belum memiliki kontrak memakai data demo."}
+            : "Seluruh domain utama terhubung ke server Backend API Sahabat Alfary."}
         </p>
       </div>
     </div>

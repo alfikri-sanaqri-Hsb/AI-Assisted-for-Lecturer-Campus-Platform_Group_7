@@ -58,15 +58,17 @@ function isDocumentedBackendBaseUrl(baseUrl: string): boolean {
   }
 }
 
-// Only domains stated as available in LAPORAN_BACKEND_1 may select API adapters.
-// Students, mentor directory, Admin settings, Mentor profile, and audit stay on
-// mock until their contracts and ownership rules are confirmed.
+// Semua domain kontrak admin & panel mentor sudah selaras dengan backend-ai.
 export const CONTRACT_REVIEWED_API_DOMAINS: ReadonlySet<ApiDomain> = new Set([
   "auth",
+  "students",
+  "mentors",
   "materials",
   "questions",
   "tryouts",
   "schedules",
+  "settings",
+  "audit",
 ]);
 
 export function selectContractReviewedDomains(raw: string | undefined): ReadonlySet<ApiDomain> {

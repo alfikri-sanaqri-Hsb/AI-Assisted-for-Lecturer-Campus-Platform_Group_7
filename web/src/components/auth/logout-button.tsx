@@ -1,15 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { LOGIN_PATH } from "@/lib/auth/access";
 import { authService } from "@/lib/auth/auth-service";
 
 export function LogoutButton() {
-  const router = useRouter();
-
   function handleLogout() {
     authService.logout();
-    router.replace(LOGIN_PATH);
+    window.location.assign(LOGIN_PATH);
   }
 
   return (

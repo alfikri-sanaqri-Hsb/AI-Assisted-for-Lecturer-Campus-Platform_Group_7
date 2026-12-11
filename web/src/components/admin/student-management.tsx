@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   DataTable,
   type DataTableServerPagination,
 } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
+import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { Icon } from "@/components/ui/icon";
+import { ActionAlert, ErrorState } from "@/components/ui/async-state";
+import { useActionRunner } from "@/components/ui/use-action-runner";
 import { studentService } from "@/services";
 import { DATA_SOURCE_MODE, isApiDomain } from "@/config/data-source";
+import { formatDateTimeId } from "@/lib/format";
 import type {
   Student,
   StudentListItem,
@@ -15,13 +20,11 @@ import type {
   StudentPageSort,
   StudentStatus,
 } from "@/types";
-import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
-import { normalizeEmail, validateEmail } from "@/lib/validation/email";
-import { normalizePhone, validatePhone } from "@/lib/validation/phone";
-import { ErrorState } from "@/components/ui/async-state";
+import type { ColumnDef } from "@/components/ui/data-table/types";
 
 type StudentListSortKey = "name" | "tryoutCount" | "avgScore";
 type StudentListSort = { key: StudentListSortKey; direction: "asc" | "desc" } | null;
+type StatusFilterValue = "ALL" | "Aktif" | "Nonaktif";
 
 const STUDENT_SORT_FIELDS: Record<StudentListSortKey, StudentPageSort> = {
   name: "nama",
@@ -46,8 +49,16 @@ export function AdminStudentManagement() {
   const [pagination, setPagination] = useState({ page: 1, perPage: 10 });
   const [pageTotals, setPageTotals] = useState({ total: 0, totalPages: 0 });
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
   const [sortConfig, setSortConfig] = useState<StudentListSort>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const { run, isPending, notice, dismiss } = useActionRunner();
+
+  // Modal Detail & Progres Belajar Siswa
+  const [selectedRow, setSelectedRow] = useState<StudentListItem | null>(null);
+  const [detailData, setDetailData] = useState<Student | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -116,6 +127,59 @@ export function AdminStudentManagement() {
     reloadKey,
   ]);
 
+  const reloadData = () => {
+    if (isServerPaginated) {
+      setLoading(true);
+      setLoadError(null);
+      setReloadKey((key) => key + 1);
+    } else {
+      void loadData();
+    }
+  };
+
+  const openProgressDetail = async (item: StudentListItem) => {
+    setSelectedRow(item);
+    setDetailData(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const detail = await studentService.getStudentById(item.id, "admin");
+      setDetailData(detail);
+    } catch (error) {
+      setDetailError(
+        error instanceof Error
+          ? error.message
+          : "Detail progres belajar siswa gagal dimuat.",
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleToggleStatus = (item: StudentListItem, nextStatus: StudentStatus) =>
+    run(
+      item.id,
+      async () => {
+        await studentService.updateStudentStatus(item.id, nextStatus, "admin");
+        reloadData();
+        if (selectedRow?.id === item.id) {
+          setSelectedRow({ ...item, status: nextStatus });
+          setDetailData((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+        }
+      },
+      {
+        successMessage:
+          nextStatus === "Aktif"
+            ? `Akun siswa "${item.name}" berhasil diverifikasi dan diaktifkan.`
+            : `Akun siswa "${item.name}" berhasil dinonaktifkan.`,
+      },
+    );
+
+  const visibleStudents = useMemo(() => {
+    if (!isServerPaginated || statusFilter === "ALL") return students;
+    return students.filter((s) => s.status === statusFilter);
+  }, [students, isServerPaginated, statusFilter]);
+
   const columns: ColumnDef<StudentListItem>[] = [
     {
       key: "name",
@@ -135,7 +199,7 @@ export function AdminStudentManagement() {
     },
     {
       key: "school",
-      header: isServerPaginated ? "Universitas" : "Sekolah & Kelas",
+      header: isServerPaginated ? "Universitas / Sekolah" : "Sekolah & Kelas",
       sortable: !isServerPaginated,
       exportValue: (row) =>
         isServerPaginated ? row.university : row.school,
@@ -168,18 +232,23 @@ export function AdminStudentManagement() {
     },
     {
       key: "tryoutCount",
-      header: "Tryout",
+      header: "Progres TryOut",
       sortable: true,
       className: "text-center",
-      render: (row) => <span className="font-semibold text-ink tabular-nums">{row.tryoutCount}x</span>,
+      render: (row) => (
+        <span className="font-semibold text-ink tabular-nums">
+          {row.tryoutCount}x
+        </span>
+      ),
     },
     {
       key: "avgScore",
       header: "Rata-rata Skor",
       sortable: true,
+      className: "text-center",
       render: (row) => (
         <span className="font-bold text-brand-600 tabular-nums">
-          {row.avgScore ?? "—"}
+          {row.avgScore !== null && row.tryoutCount > 0 ? row.avgScore : "—"}
         </span>
       ),
     },
@@ -190,99 +259,6 @@ export function AdminStudentManagement() {
       render: (row) => <StatusBadge status={row.status} />,
     },
   ];
-
-  const formFields: FormField[] = [
-    { name: "name", label: "Nama Lengkap Siswa", type: "text", required: true, placeholder: "Contoh: Budi Pratama" },
-    {
-      name: "email",
-      label: "Email Siswa",
-      type: "email",
-      required: true,
-      placeholder: "nama@gmail.com",
-      helpText: "Gunakan email aktif milik siswa.",
-      normalize: normalizeEmail,
-      validate: validateEmail,
-    },
-    {
-      name: "phone",
-      label: "Nomor WhatsApp / Telepon",
-      type: "tel",
-      required: true,
-      placeholder: "0812-3456-7890",
-      helpText: "Diawali 08, 10–13 digit. Spasi dan tanda hubung dibuang otomatis.",
-      normalize: normalizePhone,
-      validate: validatePhone,
-    },
-    {
-      name: "grade",
-      label: "Jenjang / Kelas",
-      type: "select",
-      required: true,
-      options: [
-        { label: "Kelas 12 SMA", value: "Kelas 12 SMA" },
-        { label: "Gap Year", value: "Gap Year" },
-        { label: "Alumni", value: "Alumni" },
-      ],
-      defaultValue: "Kelas 12 SMA",
-    },
-    { name: "school", label: "Asal Sekolah", type: "text", required: true, placeholder: "Contoh: SMAN 8 Jakarta" },
-    { name: "targetMajor", label: "Target Program Studi", type: "text", required: true, placeholder: "Contoh: Kedokteran" },
-    { name: "targetCampus", label: "Universitas / PTN Tujuan", type: "text", required: true, placeholder: "Contoh: Universitas Indonesia" },
-    {
-      name: "status",
-      label: "Status Akun",
-      type: "select",
-      required: true,
-      options: [
-        { label: "Aktif", value: "Aktif" },
-        { label: "Menunggu Aktivasi", value: "Menunggu Aktivasi" },
-        { label: "Nonaktif", value: "Nonaktif" },
-      ],
-      defaultValue: "Aktif",
-    },
-    { name: "avgScore", label: "Nilai Simulasi Awal", type: "number", defaultValue: 650 },
-    { name: "notes", label: "Catatan Pembinaan", type: "textarea", placeholder: "Catatan khusus bimbingan akademik..." },
-  ];
-
-  const handleCreate = async (newFields: Record<string, string | number>) => {
-    await studentService.createStudent(
-      {
-        name: String(newFields.name),
-        email: String(newFields.email),
-        phone: String(newFields.phone || "-"),
-        grade: String(newFields.grade || "Kelas 12 SMA"),
-        school: String(newFields.school),
-        targetMajor: String(newFields.targetMajor),
-        targetCampus: String(newFields.targetCampus || "PTN"),
-        status: (newFields.status as StudentStatus) || "Aktif",
-        tryoutCount: 0,
-        avgScore: Number(newFields.avgScore || 650),
-        notes: String(newFields.notes || ""),
-      },
-      "admin"
-    );
-    reloadData();
-  };
-
-  const handleUpdate = async (id: string | number, updated: Record<string, string | number>) => {
-    await studentService.updateStudent(String(id), updated as Partial<Student>, "admin");
-    reloadData();
-  };
-
-  const handleDelete = async (id: string | number) => {
-    await studentService.deleteStudent(String(id), "admin");
-    reloadData();
-  };
-
-  const reloadData = () => {
-    if (isServerPaginated) {
-      setLoading(true);
-      setLoadError(null);
-      setReloadKey((key) => key + 1);
-    } else {
-      void loadData();
-    }
-  };
 
   const serverPagination: DataTableServerPagination | undefined = isServerPaginated
     ? {
@@ -336,25 +312,75 @@ export function AdminStudentManagement() {
     : undefined;
 
   if (!isServerPaginated && loadError) {
-    return <ErrorState message={loadError} onRetry={reloadData} />;
+    return <ErrorState message={loadError} onRetry={() => { setLoadError(null); void loadData(); }} />;
   }
   if (!isServerPaginated && loading) {
     return <div className="p-8 text-center text-sm text-muted">Memuat data siswa...</div>;
   }
 
+  const modalTryoutCount = detailData?.tryoutCount ?? selectedRow?.tryoutCount ?? 0;
+  const modalAvgScore =
+    selectedRow?.avgScore !== null && selectedRow?.avgScore !== undefined
+      ? selectedRow.avgScore
+      : detailData && detailData.tryoutCount > 0
+        ? detailData.avgScore
+        : null;
+  const modalStatus = detailData?.status ?? selectedRow?.status ?? "Aktif";
+
   return (
     <>
-      {studentDataIsDemo && <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Data siswa di halaman ini masih berupa demo. Backend yang dirujuk belum menyediakan kontrak siswa; tambah, edit, dan hapus dinonaktifkan.</p>}
-      {isServerPaginated && (
-        <p className="mb-3 text-xs text-muted">
-          Pencarian API mencakup nama, email, dan universitas. Filter status dan jenjang belum tersedia pada kontrak backend.
+      {notice && (
+        <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} />
+      )}
+
+      {studentDataIsDemo && (
+        <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Data siswa di halaman ini masih berupa demo. Backend yang dirujuk belum menyediakan kontrak siswa; aksi verifikasi dan penonaktifan dinonaktifkan.
         </p>
       )}
+
+      <div className="mb-3 glass-container flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs">
+        <div className="flex items-start gap-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100/80">
+            <Icon name="info" className="size-4" />
+          </span>
+          <p className="text-muted leading-relaxed">
+            <span className="font-semibold text-ink">Pendaftaran mandiri melalui Aplikasi Mobile:</span>{" "}
+            Siswa mendaftar akun langsung dari aplikasi Sahabat Alfary dan otomatis muncul di tabel ini. Admin mengelola verifikasi, penonaktifan akun, serta memantau progres belajar siswa.
+          </p>
+        </div>
+
+        {isServerPaginated && (
+          <div role="group" aria-label="Filter status akun" className="flex items-center gap-1.5">
+            {(["ALL", "Aktif", "Nonaktif"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === st
+                    ? "bg-brand-500 text-white shadow-xs"
+                    : "bg-white/75 text-muted hover:bg-white hover:text-ink ring-1 ring-line/60"
+                }`}
+              >
+                {st === "ALL" ? "Semua Status" : st}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {isServerPaginated && (
+        <p className="mb-3 text-xs text-muted">
+          Pencarian API mencakup nama, email, dan universitas. Filter status akun diterapkan pada daftar siswa yang dimuat.
+        </p>
+      )}
+
       <DataTable<StudentListItem>
         title="Manajemen Siswa UTBK-SNBT"
-        description="Kelola akun siswa terdaftar, pantau target jurusan PTN impian, dan data profil secara lengkap."
+        description="Kelola verifikasi dan status akun siswa yang terdaftar dari aplikasi Mobile serta pantau progres belajar akademiknya."
         columns={columns}
-        data={students}
+        data={visibleStudents}
         mode={isServerPaginated ? "controlled" : "local"}
         serverPagination={serverPagination}
         isLoading={isServerPaginated && loading}
@@ -397,15 +423,12 @@ export function AdminStudentManagement() {
                 },
               ]
         }
-        formFields={formFields}
-        onItemCreate={handleCreate}
-        onItemUpdate={handleUpdate}
-        onItemDelete={handleDelete}
-        capabilities={
-          isServerPaginated || studentDataIsDemo
-            ? { create: false, edit: false, delete: false, export: false }
-            : { delete: true }
-        }
+        capabilities={{
+          create: false,
+          edit: false,
+          delete: false,
+          export: !isServerPaginated && !studentDataIsDemo,
+        }}
         fieldLabels={{
           name: "Nama Lengkap",
           email: "Email Resmi",
@@ -419,13 +442,183 @@ export function AdminStudentManagement() {
           tryoutCount: "Jumlah Partisipasi Tryout",
           avgScore: "Rata-rata Skor SNBT",
           status: "Status Akun",
-          joinedAt: "Tanggal Registrasi",
-          assignedMentorName: "Mentor Pembimbing",
-          lastActive: "Aktivitas Terakhir",
-          notes: "Catatan Bimbingan",
+          joinedAt: "Tanggal Bergabung",
+          notes: "Catatan Pembinaan",
         }}
-        exportFileName="data-siswa-sahabat-alfary"
+        customRowActions={(item) => {
+          const busy = isPending(item.id);
+          return (
+            <div className="flex items-center gap-1 mr-1">
+              <button
+                type="button"
+                onClick={() => void openProgressDetail(item)}
+                title="Lihat Detail & Progres Belajar Siswa"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 ring-1 ring-brand-200/70 transition-colors cursor-pointer"
+              >
+                <Icon name="info" className="size-3.5" />
+                <span>Progres</span>
+              </button>
+
+              {!studentDataIsDemo && item.status !== "Aktif" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleToggleStatus(item, "Aktif")}
+                  title="Verifikasi & Aktifkan Akun Siswa"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 ring-1 ring-emerald-200/70 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Icon name="check" className="size-3.5" />
+                  <span>Verifikasi</span>
+                </button>
+              )}
+
+              {!studentDataIsDemo && item.status === "Aktif" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleToggleStatus(item, "Nonaktif")}
+                  title="Nonaktifkan Akun Siswa"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 ring-1 ring-line/70 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Icon name="close" className="size-3.5" />
+                  <span>Nonaktifkan</span>
+                </button>
+              )}
+            </div>
+          );
+        }}
+        exportFileName="daftar-siswa-sahabat-alfary"
       />
+
+      {/* Modal Detail Informasi & Progres Belajar Siswa */}
+      <GlassModal
+        isOpen={!!selectedRow}
+        onClose={() => {
+          setSelectedRow(null);
+          setDetailData(null);
+          setDetailError(null);
+        }}
+        title={`Detail & Progres Belajar: ${detailData?.name || selectedRow?.name || ""}`}
+        subtitle={`Email: ${detailData?.email || selectedRow?.email || "-"}`}
+        maxWidth="max-w-2xl"
+      >
+        {selectedRow && (
+          <div className="space-y-4 text-xs sm:text-sm">
+            {detailLoading && (
+              <p className="text-center text-xs text-muted py-2">
+                Memuat data progres terbaru dari server...
+              </p>
+            )}
+
+            {detailError && (
+              <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
+                Menampilkan ringkasan daftar siswa (detail tambahan belum termuat: {detailError}).
+              </div>
+            )}
+
+            {/* Ringkasan Progres Akademik dari Backend */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-700">
+                  Partisipasi TryOut
+                </p>
+                <p className="mt-1 text-xl font-bold text-ink tabular-nums">
+                  {modalTryoutCount}x
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {modalTryoutCount > 0
+                    ? "Tercatat dari aplikasi Mobile"
+                    : "Belum mengerjakan tryout"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white/80 p-3.5 ring-1 ring-line/60">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  Rata-rata Skor SNBT
+                </p>
+                <p className="mt-1 text-xl font-bold text-brand-600 tabular-nums">
+                  {modalAvgScore !== null && modalTryoutCount > 0 ? modalAvgScore : "Belum tersedia"}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Hasil rata-rata attempt tryout
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white/80 p-3.5 ring-1 ring-line/60">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  Status Akun
+                </p>
+                <div className="mt-1.5">
+                  <StatusBadge status={modalStatus} />
+                </div>
+                <p className="mt-1 text-[11px] text-muted">
+                  {modalTryoutCount > 0 ? "Aktif berlatih di Mobile" : "Terdaftar via Mobile"}
+                </p>
+              </div>
+            </div>
+
+            {/* Rincian Identitas & Target PTN */}
+            <div className="rounded-2xl bg-white/75 p-4 ring-1 ring-line/60 space-y-2.5 text-xs">
+              <p className="font-bold text-ink text-sm">Informasi Akun &amp; Target Akademik</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <span className="text-muted">No. Telepon / WhatsApp:</span>
+                  <p className="font-semibold text-ink">
+                    {detailData?.phone && detailData.phone !== "-"
+                      ? detailData.phone
+                      : selectedRow.phone || "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted">Asal Sekolah / Universitas:</span>
+                  <p className="font-semibold text-ink">
+                    {detailData?.school || selectedRow.university || selectedRow.school || "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted">Target Jurusan &amp; PTN:</span>
+                  <p className="font-semibold text-brand-700">
+                    {detailData?.targetMajor || getTargetLabel(selectedRow)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted">Tanggal Pendaftaran (Mobile):</span>
+                  <p className="font-semibold text-ink">
+                    {formatDateTimeId(detailData?.joinedAt || selectedRow.joinedAt || "") || "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Aksi Kelola Status Akun */}
+            {!studentDataIsDemo && (
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                {modalStatus !== "Aktif" ? (
+                  <button
+                    type="button"
+                    disabled={isPending(selectedRow.id)}
+                    onClick={() => void handleToggleStatus(selectedRow, "Aktif")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Icon name="check" className="size-4" />
+                    <span>Verifikasi &amp; Aktifkan Akun</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isPending(selectedRow.id)}
+                    onClick={() => void handleToggleStatus(selectedRow, "Nonaktif")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Icon name="close" className="size-4" />
+                    <span>Nonaktifkan Akun</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </GlassModal>
     </>
   );
 }

@@ -22,14 +22,16 @@ export function SessionIdentity({ role }: { role: Role }) {
       return JSON.stringify({
         displayName: session?.displayName || session?.email || ROLE_META[role].label,
         email: session?.email || "",
+        avatarUrl: session?.avatarUrl || "",
       });
     },
-    () => JSON.stringify({ displayName: ROLE_META[role].label, email: "" }),
+    () => JSON.stringify({ displayName: ROLE_META[role].label, email: "", avatarUrl: "" }),
   );
 
-  const { displayName, email } = JSON.parse(sessionInfo) as {
+  const { displayName, email, avatarUrl } = JSON.parse(sessionInfo) as {
     displayName: string;
     email: string;
+    avatarUrl: string;
   };
   const initials =
     displayName.trim().slice(0, 2).toUpperCase() || ROLE_META[role].label.slice(0, 1);
@@ -55,29 +57,40 @@ export function SessionIdentity({ role }: { role: Role }) {
   const handleLogout = () => {
     setOpen(false);
     authService.logout();
-    router.replace(LOGIN_PATH);
+    if (typeof window !== "undefined") {
+      window.location.assign(LOGIN_PATH);
+    } else {
+      router.replace(LOGIN_PATH);
+    }
   };
 
   return (
-    <div ref={menuRef} className="relative border-l border-line/80 pl-3 sm:pl-4">
+    <div ref={menuRef} className="relative pl-1 sm:pl-2">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Menu akun ${displayName}`}
-        className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-surface/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        className="flex items-center gap-2.5 rounded-full bg-white/60 px-2 py-1 pr-3 text-left shadow-xs ring-1 ring-white/80 backdrop-blur-md transition-all hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       >
-        <span
-          aria-hidden="true"
-          className="grid size-9 sm:size-10 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700 ring-2 ring-brand-500/20"
-        >
-          {initials}
-        </span>
-        <div className="hidden leading-tight sm:block">
-          <p className="max-w-44 truncate text-sm font-semibold text-ink">{displayName}</p>
-          <p className="text-xs text-muted">{ROLE_META[role].label}</p>
-        </div>
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt={displayName}
+            className="size-8 sm:size-9 rounded-full object-cover ring-2 ring-white shadow-xs"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="grid size-8 sm:size-9 place-items-center rounded-full bg-brand-100/90 text-xs sm:text-sm font-bold text-brand-700 ring-2 ring-white"
+          >
+            {initials}
+          </span>
+        )}
+        <p className="hidden max-w-44 truncate text-sm font-semibold text-ink sm:block">
+          {displayName}
+        </p>
       </button>
 
       {open && (

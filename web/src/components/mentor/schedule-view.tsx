@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { Icon } from "@/components/ui/icon";
@@ -10,11 +10,23 @@ import type { ScheduleItem } from "@/types";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
 import { formatDateId } from "@/lib/format";
+import { resolveRealtimeScheduleStatus } from "@/lib/schedule-status";
 
 export function MentorScheduleView() {
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const realtimeSchedules = useMemo(
+    () => schedules.map((item) => ({ ...item, status: resolveRealtimeScheduleStatus(item, nowMs) })),
+    [schedules, nowMs],
+  );
 
   const loadData = async () => {
     try {
@@ -117,7 +129,8 @@ export function MentorScheduleView() {
         title="Jadwal Bimbingan & Mentoring Saya"
         description="Daftar agenda sesi tatap muka daring, konsultasi bimbingan, dan briefing akademik yang ditugaskan administrator kepada Anda."
         columns={columns}
-        data={schedules}
+        data={realtimeSchedules}
+        onRefresh={loadData}
         searchPlaceholder="Cari agenda atau tanggal..."
         searchKeys={["title", "date", "platform", "notes"]}
         capabilities={{ delete: false }}
@@ -129,6 +142,7 @@ export function MentorScheduleView() {
               { label: "Terjadwal", value: "Terjadwal" },
               { label: "Berlangsung", value: "Berlangsung" },
               { label: "Selesai", value: "Selesai" },
+              { label: "Dibatalkan", value: "Dibatalkan" },
             ],
           },
         ]}

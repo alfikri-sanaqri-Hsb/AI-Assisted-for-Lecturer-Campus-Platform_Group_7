@@ -307,14 +307,15 @@ describe("API repository paths and role boundaries", () => {
     });
   });
 
-  it("blocks Admin from editing Mentor-authored question content", async () => {
+  it("routes Admin question updates to the admin questions endpoint", async () => {
     useRole("admin");
+    requestMock.mockResolvedValue({ id: 3 });
 
-    await expect(new ApiQuestionBankRepository().update("3", {})).rejects.toMatchObject({
-      status: 403,
-      code: "ROLE_FORBIDDEN",
+    await new ApiQuestionBankRepository().update("3", { explanation: "Pembahasan baru" });
+    expect(requestMock).toHaveBeenCalledWith("/admin/questions/3", {
+      method: "PUT",
+      body: { explanation: "Pembahasan baru" },
     });
-    expect(requestMock).not.toHaveBeenCalled();
   });
 
   it("maps Mentor tryout and schedule queries to verified panel endpoints", async () => {
@@ -367,7 +368,7 @@ describe("API repository paths and role boundaries", () => {
 
     await new ApiScheduleRepository().checkConflicts("2026-12-01", "09:00", "10:00", "7", "2");
     expect(requestMock).toHaveBeenLastCalledWith(
-      "/admin/schedules/check-conflicts?date=2026-12-01&startTime=09%3A00&endTime=10%3A00&mentorId=7&excludeId=2",
+      "/admin/schedules/check-conflicts?date=2026-12-01&start_time=09%3A00&end_time=10%3A00&mentor_id=7&exclude_id=2",
     );
   });
 

@@ -131,8 +131,11 @@ export function AdminMaterialManagement() {
       ],
       defaultValue: "Modul Ringkasan",
     },
+    { name: "chapter", label: "Bab / Nomor Modul", type: "text", placeholder: "Contoh: Bab 1 - Penalaran Deduktif" },
     { name: "summary", label: "Ringkasan Singkat", type: "textarea", required: true, placeholder: "Deskripsi singkat cakupan materi..." },
-    { name: "content", label: "Isi / Naskah Materi (atau tautan)", type: "textarea", required: true, placeholder: "Tuliskan isi materi atau ringkasan pembelajaran..." },
+    { name: "content", label: "Isi / Naskah Materi Lengkap", type: "textarea", required: true, placeholder: "Tuliskan isi materi, contoh soal, dan penjelasan lengkap..." },
+    { name: "example", label: "Contoh Soal & Pembahasan (Opsional)", type: "textarea", placeholder: "Tambahkan contoh penerapan materi..." },
+    { name: "imageUrl", label: "URL Gambar Pendukung (Opsional)", type: "text", placeholder: "https://res.cloudinary.com/... (opsional)" },
     {
       name: "status",
       label: "Status Awal",
@@ -146,6 +149,15 @@ export function AdminMaterialManagement() {
     },
   ];
 
+  const buildMaterialContent = (values: Record<string, string | number>) => {
+    const parts: string[] = [];
+    if (values.chapter && String(values.chapter).trim()) parts.push(`[${String(values.chapter).trim()}]`);
+    parts.push(String(values.content || ""));
+    if (values.example && String(values.example).trim()) parts.push(`\nContoh & Pembahasan:\n${String(values.example).trim()}`);
+    if (values.imageUrl && String(values.imageUrl).trim()) parts.push(`\nGambar: ${String(values.imageUrl).trim()}`);
+    return parts.join("\n").trim();
+  };
+
   const handleCreateMaterial = async (values: Record<string, string | number>) => {
     await materialService.createMaterial(
       {
@@ -153,7 +165,7 @@ export function AdminMaterialManagement() {
         subtest: String(values.subtest),
         format: (values.format as MaterialFormat) || "Modul Ringkasan",
         summary: String(values.summary),
-        content: String(values.content),
+        content: buildMaterialContent(values),
         authorId: MOCK_IDENTITIES.admin.id,
         authorName: ADMIN_NAME,
         status: (values.status as ContentStatus) || "DRAFT",
@@ -162,6 +174,27 @@ export function AdminMaterialManagement() {
       },
       "admin",
     );
+    await loadData();
+  };
+
+  const handleUpdateMaterial = async (id: string | number, values: Record<string, string | number>) => {
+    await materialService.updateMaterialContent(
+      String(id),
+      {
+        title: String(values.title),
+        subtest: String(values.subtest),
+        format: (values.format as MaterialFormat) || "Modul Ringkasan",
+        summary: String(values.summary),
+        content: buildMaterialContent(values),
+        status: values.status as ContentStatus | undefined,
+      },
+      "admin",
+    );
+    await loadData();
+  };
+
+  const handleDeleteMaterial = async (id: string | number) => {
+    await materialService.deleteMaterial(String(id), "admin");
     await loadData();
   };
 
@@ -199,7 +232,7 @@ export function AdminMaterialManagement() {
       sortable: true,
       className: "text-center",
       render: (row) => (
-        <span className="font-semibold text-ink tabular-nums">{row.totalAccess.toLocaleString("id-ID")}x</span>
+        <span className="font-semibold text-ink tabular-nums">{(row.totalAccess ?? 0).toLocaleString("id-ID")}x</span>
       ),
     },
     {
@@ -231,6 +264,7 @@ export function AdminMaterialManagement() {
         description="Tinjau naskah yang diajukan Mentor/Tim Akademik, terbitkan materi yang lolos kurasi, atau nonaktifkan materi terbit."
         columns={columns}
         data={materials}
+        onRefresh={loadData}
         searchPlaceholder="Cari judul materi, subtes, atau nama mentor..."
         searchKeys={["title", "subtest", "authorName", "format"]}
         filters={[
@@ -257,8 +291,13 @@ export function AdminMaterialManagement() {
           },
         ]}
         formFields={materialFormFields}
+        onCreate={handleCreateMaterial}
+        onUpdate={handleUpdateMaterial}
+        onDelete={handleDeleteMaterial}
         onItemCreate={handleCreateMaterial}
-        capabilities={{ create: false, edit: false, delete: false }}
+        onItemUpdate={handleUpdateMaterial}
+        onItemDelete={handleDeleteMaterial}
+        capabilities={{ create: true, edit: true, delete: true }}
         fieldLabels={{
           title: "Judul Materi",
           subtest: "Mata Uji Subtes",
@@ -276,14 +315,14 @@ export function AdminMaterialManagement() {
           const busy = isPending(item.id);
           return (
             <div className="flex items-center gap-1 mr-1">
-              {/* Tombol Lihat Isi Materi */}
+              {/* Tombol Info & Lihat Isi Materi */}
               <button
                 type="button"
                 onClick={() => setViewItem(item)}
-                title="Lihat Isi Materi"
+                title="Lihat Info & Isi Materi"
                 className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
               >
-                <Icon name="eye" className="size-4" />
+                <Icon name="info" className="size-4" />
               </button>
 
               {/* Tombol Lihat Riwayat Transisi Status */}

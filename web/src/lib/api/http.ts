@@ -94,6 +94,8 @@ function isVerifiedPanelRequest(path: string, verb: string): boolean {
     (/^\/admin\/tryouts\/[^/]+\/status$/.test(path) && verb === "PATCH") ||
     (/^\/admin\/tryouts\/[^/]+\/request-withdrawal$/.test(path) && verb === "POST") ||
     (/^\/admin\/tryouts\/[^/]+\/subtests$/.test(path) && (verb === "GET" || verb === "POST")) ||
+    (/^\/admin\/tryouts\/[^/]+\/subtests\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
+    (/^\/admin\/tryouts\/[^/]+\/subtests\/[^/]+\/questions$/.test(path) && verb === "PUT") ||
     // Admin schedules
     (path === "/admin/schedules/check-conflicts" && verb === "GET") ||
     (path === "/admin/schedules" && (verb === "GET" || verb === "POST")) ||

@@ -176,7 +176,37 @@ export class ApiStudentRepository implements IStudentRepository {
 
   async getById(id: string): Promise<Student | null> {
     requireRole("admin");
-    return fetchApi<Student>(`/admin/students/${encodeURIComponent(id)}`);
+    const raw = await fetchApi<Record<string, unknown>>(`/admin/students/${encodeURIComponent(id)}`);
+    if (!raw || !isRecord(raw)) return null;
+    const rawStatus = typeof raw.status === "string" ? raw.status.toLowerCase() : "";
+    const status: Student["status"] =
+      rawStatus === "active" || rawStatus === "aktif"
+        ? "Aktif"
+        : rawStatus === "inactive" || rawStatus === "nonaktif"
+          ? "Nonaktif"
+          : "Menunggu Aktivasi";
+    const tryoutCount = Number(raw.tryoutCount ?? 0);
+    const avgScoreRaw = raw.avgScore;
+    const avgScore =
+      avgScoreRaw === null || avgScoreRaw === undefined || avgScoreRaw === ""
+        ? 0
+        : Number(avgScoreRaw);
+    return {
+      id: String(raw.id ?? id),
+      name: String(raw.name ?? ""),
+      email: String(raw.email ?? ""),
+      phone: typeof raw.phone === "string" && raw.phone.trim() ? raw.phone : "-",
+      grade: typeof raw.grade === "string" ? raw.grade : "",
+      school: typeof raw.school === "string" ? raw.school : "",
+      targetMajor: typeof raw.targetMajor === "string" ? raw.targetMajor : "",
+      targetCampus: typeof raw.targetCampus === "string" ? raw.targetCampus : "",
+      status,
+      tryoutCount: Number.isFinite(tryoutCount) ? tryoutCount : 0,
+      avgScore: Number.isFinite(avgScore) ? avgScore : 0,
+      joinedAt: typeof raw.joinedAt === "string" ? raw.joinedAt : "",
+      lastActive: typeof raw.lastActive === "string" ? raw.lastActive : undefined,
+      notes: typeof raw.notes === "string" ? raw.notes : undefined,
+    };
   }
 
   async getByMentorId(mentorId: string): Promise<Student[]> {
@@ -191,7 +221,7 @@ export class ApiStudentRepository implements IStudentRepository {
       body: {
         email: data.email,
         fullName: data.name,
-        university: data.school,
+        university: data.school || data.targetCampus,
         major: data.targetMajor,
         phoneNumber: data.phone,
       },
@@ -207,15 +237,11 @@ export class ApiStudentRepository implements IStudentRepository {
       });
     }
 
-    const supportedFields = new Set(["name", "phone", "school", "targetMajor", "status"]);
-    if (Object.keys(data).some((key) => !supportedFields.has(key))) {
-      return unsupportedContract("field siswa yang tidak tersedia pada endpoint backend");
-    }
-
     const body: Record<string, unknown> = {};
     if (data.name !== undefined) body.fullName = data.name;
     if (data.phone !== undefined) body.phoneNumber = data.phone;
     if (data.school !== undefined) body.university = data.school;
+    else if (data.targetCampus !== undefined) body.university = data.targetCampus;
     if (data.targetMajor !== undefined) body.major = data.targetMajor;
     if (data.status !== undefined) body.status = mapStudentStatus(data.status);
 
@@ -251,12 +277,15 @@ export class ApiMentorRepository implements IMentorRepository {
     return raw ? mapMentor(raw) : null;
   }
 
-  async create(data: Omit<Mentor, "id" | "joinedAt">): Promise<Mentor> {
+  async create(data: Omit<Mentor, "id" | "joinedAt"> & { password?: string }): Promise<Mentor> {
     requireRole("admin");
     const raw = await fetchApi<unknown>("/admin/mentors", {
       method: "POST",
       body: {
         name: data.name,
+        email: data.email || undefined,
+        phone: data.phone || undefined,
+        password: data.password || undefined,
         subjects: data.subject,
         bio: data.bio,
         isActive: data.status !== "Nonaktif",
@@ -281,6 +310,8 @@ export class ApiMentorRepository implements IMentorRepository {
       method: "PUT",
       body: {
         name: data.name,
+        email: data.email || undefined,
+        phone: data.phone || undefined,
         subjects: data.subject,
         bio: data.bio,
         isActive: data.status !== undefined ? data.status !== "Nonaktif" : undefined,
@@ -450,8 +481,9 @@ export class ApiQuestionBankRepository implements IQuestionBankRepository {
   }
 
   async update(id: string, data: Partial<QuestionBankItem>): Promise<QuestionBankItem> {
-    requireRole("mentor");
-    const raw = await fetchApi<unknown>(`/panel/mentor/questions/${encodeURIComponent(id)}`, {
+    const role = requireRole("admin", "mentor");
+    const prefix = role === "admin" ? "/admin/questions" : "/panel/mentor/questions";
+    const raw = await fetchApi<unknown>(`${prefix}/${encodeURIComponent(id)}`, {
       method: "PUT",
       body: questionPayload(data),
     });
@@ -459,8 +491,9 @@ export class ApiQuestionBankRepository implements IQuestionBankRepository {
   }
 
   async delete(id: string): Promise<boolean> {
-    requireRole("mentor");
-    await fetchApi(`/panel/mentor/questions/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const role = requireRole("admin", "mentor");
+    const prefix = role === "admin" ? "/admin/questions" : "/panel/mentor/questions";
+    await fetchApi(`${prefix}/${encodeURIComponent(id)}`, { method: "DELETE" });
     return true;
   }
 
@@ -679,8 +712,13 @@ export class ApiScheduleRepository implements IScheduleRepository {
     excludeId?: string
   ): Promise<ScheduleItem[]> {
     requireRole("admin");
-    const params = new URLSearchParams({ date, startTime, endTime, mentorId });
-    if (excludeId) params.append("excludeId", excludeId);
+    const params = new URLSearchParams({
+      date,
+      start_time: startTime,
+      end_time: endTime,
+      mentor_id: mentorId,
+    });
+    if (excludeId) params.append("exclude_id", excludeId);
     const rows = await fetchApi<unknown[]>(`/admin/schedules/check-conflicts?${params.toString()}`);
     return Array.isArray(rows) ? rows.map(mapSchedule) : [];
   }

@@ -236,7 +236,7 @@ export function AdminManagementSection({
       sortable: true,
       className: "text-center",
       render: (row) => (
-        <span className="font-semibold text-ink tabular-nums">{row.totalAccess.toLocaleString("id-ID")}x</span>
+        <span className="font-semibold text-ink tabular-nums">{(row.totalAccess ?? 0).toLocaleString("id-ID")}x</span>
       ),
     },
     {

@@ -27,10 +27,14 @@ describe("parseApiDomains", () => {
   it("hanya memilih domain yang kontraknya ditinjau", () => {
     const all = "auth,students,mentors,materials,questions,tryouts,schedules,settings,audit";
     expect([...selectContractReviewedDomains(all)].sort()).toEqual([
+      "audit",
       "auth",
       "materials",
+      "mentors",
       "questions",
       "schedules",
+      "settings",
+      "students",
       "tryouts",
     ]);
   });

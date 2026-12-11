@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon } from "@/components/ui/icon";
+import { IS_MOCK_MODE } from "@/config/data-source";
 import { ConfirmModal, FormModal, DetailModal } from "./table-modal";
 import type {
   ActionResult,
@@ -476,7 +477,10 @@ export function DataTable<T extends { id: RowId }>({
         return result;
       }
       showToast(
-        result.message ?? "Data ditambahkan (sesi ini saja — belum tersimpan ke server)."
+        result.message ??
+          (IS_MOCK_MODE
+            ? "Data ditambahkan (sesi ini saja — belum tersimpan ke server)."
+            : "Data berhasil ditambahkan.")
       );
       return result;
     } catch (err) {
@@ -512,7 +516,9 @@ export function DataTable<T extends { id: RowId }>({
       }
       showToast(
         result.message ??
-          "Perubahan diterapkan (sesi ini saja — belum tersimpan ke server)."
+          (IS_MOCK_MODE
+            ? "Perubahan diterapkan (sesi ini saja — belum tersimpan ke server)."
+            : "Perubahan berhasil disimpan.")
       );
       return result;
     } catch (err) {

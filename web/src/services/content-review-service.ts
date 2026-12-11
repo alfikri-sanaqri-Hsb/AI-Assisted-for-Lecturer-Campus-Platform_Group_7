@@ -15,6 +15,7 @@ export interface UnifiedReviewItem {
   submissionDate: string;
   status: ContentStatus;
   summary: string;
+  fullContent?: string;
   rejectionReason?: string;
   history: ContentAuditTrail[];
   details?: Record<string, string | number | boolean>;
@@ -51,6 +52,7 @@ export class ContentReviewService {
         submissionDate: m.updatedAt,
         status: m.status,
         summary: materialReviewSummary(m.summary, m.content),
+        fullContent: m.content || m.summary,
         rejectionReason: m.rejectionReason,
         history: m.history,
         details: {
@@ -72,6 +74,7 @@ export class ContentReviewService {
         submissionDate: q.updatedAt,
         status: q.status,
         summary: q.questionText,
+        fullContent: `${q.questionText}\n\nPilihan:\n${q.options.map((o) => `${o.key}. ${o.text}`).join("\n")}\n\nKunci: ${q.correctAnswer}\nPembahasan: ${q.explanation || "-"}`,
         rejectionReason: q.rejectionReason,
         history: q.history,
         details: {
@@ -94,6 +97,7 @@ export class ContentReviewService {
         submissionDate: t.updatedAt,
         status: t.status,
         summary: t.description,
+        fullContent: `${t.description || "-"}\nDurasi: ${t.durationMinutes} menit · Total Soal: ${t.totalQuestions}`,
         rejectionReason: t.rejectionReason,
         history: t.history,
         details: {
@@ -105,7 +109,24 @@ export class ContentReviewService {
       });
     });
 
+    reviewItems.sort((a, b) => {
+      const ta = Date.parse(a.submissionDate || "");
+      const tb = Date.parse(b.submissionDate || "");
+      if (Number.isFinite(ta) && Number.isFinite(tb)) return tb - ta;
+      return (b.submissionDate || "").localeCompare(a.submissionDate || "");
+    });
+
     return reviewItems;
+  }
+
+  async deleteItem(item: UnifiedReviewItem): Promise<void> {
+    if (item.contentType === "MATERI") {
+      await materialRepository.delete(item.originalId);
+    } else if (item.contentType === "BANK_SOAL") {
+      await questionBankRepository.delete(item.originalId);
+    } else if (item.contentType === "PAKET_TRYOUT") {
+      await tryoutRepository.delete(item.originalId);
+    }
   }
 
   /**

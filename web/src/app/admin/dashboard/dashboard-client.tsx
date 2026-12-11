@@ -39,9 +39,12 @@ export default function AdminDashboardPage() {
     },
     {
       id: "pending-reviews",
-      label: "Menunggu Verifikasi",
+      label: "Menunggu Verifikasi Kurasi",
       value: data.pendingReviewsCount,
-      hint: data.publishedContentCount === null || data.rejectedContentCount === null ? "Belum tersedia" : `${data.publishedContentCount} terbit, ${data.rejectedContentCount} perlu revisi`,
+      hint:
+        data.pendingReviewsCount === null
+          ? "Belum tersedia"
+          : `${data.pendingMaterialsCount ?? 0} materi · ${data.pendingQuestionsCount ?? 0} soal · ${data.pendingTryoutsCount ?? 0} tryout dari mentor`,
       icon: "review" as IconName,
     },
     {
@@ -123,17 +126,37 @@ export default function AdminDashboardPage() {
 
           <Link
             href="/admin/content-review"
-            className="group flex flex-col justify-between rounded-card border border-line/80 bg-white/70 p-4 shadow-glass transition-all hover:bg-white hover:shadow-md"
+            className={`group flex flex-col justify-between rounded-card p-4 transition-all hover:bg-white/95 hover:shadow-md ${
+              (data.pendingReviewsCount ?? 0) > 0
+                ? "bg-amber-50/75 ring-1 ring-amber-200/80 shadow-glass backdrop-blur-md"
+                : "glass-container"
+            }`}
           >
             <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700 border border-amber-200 group-hover:scale-105 transition-transform">
+              <span
+                className={`grid size-10 place-items-center rounded-xl transition-transform group-hover:scale-105 ${
+                  (data.pendingReviewsCount ?? 0) > 0
+                    ? "bg-amber-100/90 text-amber-700 ring-1 ring-amber-200/80"
+                    : "bg-brand-50 text-brand-600 ring-1 ring-brand-100/80"
+                }`}
+              >
                 <Icon name="review" className="size-5" />
               </span>
               <div>
                 <p className="font-semibold text-ink group-hover:text-brand-600 transition-colors">
                   Peninjauan Konten
                 </p>
-                <p className="text-xs text-amber-700 font-semibold">{data.pendingReviewsCount === null ? "Belum tersedia" : `${data.pendingReviewsCount} menunggu kurasi`}</p>
+                <p
+                  className={`text-xs ${
+                    (data.pendingReviewsCount ?? 0) > 0
+                      ? "text-amber-700 font-semibold"
+                      : "text-muted"
+                  }`}
+                >
+                  {data.pendingReviewsCount === null
+                    ? "Belum tersedia"
+                    : `${data.pendingReviewsCount} menunggu kurasi`}
+                </p>
               </div>
             </div>
             <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
