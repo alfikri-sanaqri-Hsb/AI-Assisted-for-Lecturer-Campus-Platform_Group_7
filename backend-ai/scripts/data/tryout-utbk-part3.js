@@ -1,0 +1,58 @@
+// Soal tryout UTBK bagian 3: Literasi dalam Bahasa Inggris (LBE) dan Penalaran Matematika (PM).
+// Format: pilihan ganda = [teks, A, B, C, D, E, kunci]; isian singkat = { t: teks, sa: [jawaban diterima] }.
+// Soal ditulis ulang oleh asisten AI sebagai soal latihan. Perlu dicek dosen/tim sebelum dipakai resmi.
+
+module.exports = [
+  {
+    name: 'Literasi dalam Bahasa Inggris',
+    duration_minutes: 20,
+    questions: [
+      ['Regular exercise improves both physical and mental health. It strengthens the heart, reduces stress, and improves sleep. What is the main idea of the passage?', 'Exercise is expensive.', 'Regular exercise benefits physical and mental health.', 'Sleep is unnecessary.', 'Hearts are weak organs.', 'Stress is good for people.', 'B'],
+      ['Many students use laptops in class. However, writing by hand helps them remember better. What is the main idea?', 'Laptops are useless.', 'Handwriting may help memory more than typing.', 'Students dislike class.', 'Laptops are cheap.', 'Teachers forbid laptops.', 'B'],
+      ['Cities are growing fast. Traffic jams, pollution, and crowded housing are common problems. Which best states the main idea?', 'Cities have no problems.', 'Rapid urban growth creates several problems.', 'Traffic is fun.', 'Housing is cheap.', 'Pollution is rare.', 'B'],
+      ['The room has ample space for everyone. The word "ample" means...', 'small', 'plenty', 'empty', 'dark', 'cold', 'B'],
+      ['The scientist was meticulous in recording the data. The word "meticulous" means...', 'careless', 'careful', 'lazy', 'loud', 'fast', 'B'],
+      ['She ___ to school every day.', 'go', 'goes', 'going', 'gone', 'is going', 'B'],
+      ['If I ___ rich, I would travel around the world.', 'am', 'was', 'were', 'be', 'been', 'C'],
+      ['They have lived here ___ 2010.', 'for', 'since', 'during', 'at', 'in', 'B'],
+      ['The book on the desk is ___.', 'my', 'mine', 'me', 'I', 'myself', 'B'],
+      ['The festival starts at 9 a.m. and ends at 5 p.m. on Sunday. When does the festival end?', '9 a.m.', '5 p.m.', 'Saturday', 'noon', '9 p.m.', 'B'],
+      ['Ani forgot her umbrella again, and now her shoes are soaked. What most likely happened?', 'It was sunny.', 'It rained.', 'She went swimming.', 'She is very rich.', 'Her shoes are dry.', 'B'],
+      ['The synonym of "happy" is...', 'sad', 'joyful', 'angry', 'tired', 'bored', 'B'],
+      ['The antonym of "ancient" is...', 'old', 'modern', 'historic', 'classic', 'primitive', 'B'],
+      ['This leaflet is written to encourage people to recycle. The purpose of the leaflet is to...', 'entertain readers', 'persuade readers', 'sell products', 'report an accident', 'teach mathematics', 'B'],
+      ['She studied hard; ___, she passed the exam.', 'however', 'therefore', 'although', 'unless', 'otherwise', 'B'],
+      ['Giraffes can reach leaves up to 5 meters high. According to the text, giraffes can reach leaves...', 'up to 5 meters high', 'under the water', 'up to 50 meters high', 'under the soil', 'at 0.5 meter', 'A'],
+      ['The meeting was postponed because of ___ weather.', 'bad', 'good', 'sunny', 'fine', 'pleasant', 'A'],
+      ['Reading widens knowledge and improves vocabulary. Readers also become better writers. Which is the main idea?', 'Reading improves knowledge and writing skills.', 'Writing is very hard.', 'Books are expensive.', 'Vocabulary is boring.', 'Libraries are closing.', 'A'],
+      { t: 'Write the past tense of "buy".', sa: ['bought'] },
+      { t: 'Write the plural form of "child".', sa: ['children'] },
+    ],
+  },
+  {
+    name: 'Penalaran Matematika',
+    duration_minutes: 42.5,
+    questions: [
+      ['Sebuah persegi panjang berukuran panjang 8 cm dan lebar 5 cm. Luasnya adalah...', '13 cm²', '26 cm²', '40 cm²', '45 cm²', '80 cm²', 'C'],
+      ['Keliling sebuah persegi dengan sisi 6 cm adalah...', '12 cm', '18 cm', '24 cm', '30 cm', '36 cm', 'C'],
+      ['Sebuah segitiga memiliki alas 12 cm dan tinggi 5 cm. Luasnya adalah...', '15 cm²', '25 cm²', '30 cm²', '36 cm²', '60 cm²', 'C'],
+      ['Luas lingkaran dengan jari-jari 7 cm (π = 22/7) adalah...', '132 cm²', '144 cm²', '154 cm²', '176 cm²', '308 cm²', 'C'],
+      ['Keliling lingkaran dengan diameter 14 cm (π = 22/7) adalah...', '22 cm', '28 cm', '44 cm', '88 cm', '154 cm', 'C'],
+      ['Panjang sisi miring segitiga siku-siku dengan sisi tegak 6 cm dan 8 cm adalah...', '7 cm', '9 cm', '10 cm', '12 cm', '14 cm', 'C'],
+      ['Jumlah sudut dalam segi lima beraturan adalah...', '360°', '450°', '540°', '720°', '900°', 'C'],
+      ['Luas belah ketupat dengan diagonal 10 cm dan 8 cm adalah...', '18 cm²', '30 cm²', '40 cm²', '80 cm²', '160 cm²', 'C'],
+      ['Luas trapesium dengan sisi sejajar 6 cm dan 10 cm, serta tinggi 4 cm adalah...', '24 cm²', '28 cm²', '32 cm²', '40 cm²', '64 cm²', 'C'],
+      ['Rata-rata dari data 4, 8, 6, 10, 2 adalah...', '4', '5', '6', '7', '8', 'C'],
+      ['Median dari data 3, 9, 5, 7 adalah...', '5', '5,5', '6', '6,5', '7', 'C'],
+      ['Modus dari data 1, 2, 2, 3, 4, 2 adalah...', '1', '2', '3', '4', '5', 'B'],
+      ['Luas juring lingkaran dengan jari-jari 14 cm dan sudut pusat 90° (π = 22/7) adalah...', '77 cm²', '88 cm²', '154 cm²', '308 cm²', '44 cm²', 'C'],
+      ['Panjang diagonal persegi dengan sisi 4 cm adalah...', '2√2 cm', '4√2 cm', '8 cm', '4 cm', '16 cm', 'B'],
+      ['Volume kubus dengan rusuk 3 cm adalah...', '9 cm³', '18 cm³', '27 cm³', '36 cm³', '81 cm³', 'C'],
+      ['Volume balok berukuran 2 cm × 3 cm × 4 cm adalah...', '9 cm³', '18 cm³', '20 cm³', '24 cm³', '26 cm³', 'D'],
+      ['Dua segitiga sebangun memiliki perbandingan sisi 2 : 3. Perbandingan luas kedua segitiga tersebut adalah...', '2 : 3', '4 : 9', '6 : 9', '2 : 9', '9 : 4', 'B'],
+      ['Besar setiap sudut dalam segitiga sama sisi adalah...', '45°', '60°', '90°', '120°', '180°', 'B'],
+      { t: 'Hitunglah jumlah sudut dalam segi enam beraturan (dalam derajat).', sa: ['720', '720°'] },
+      { t: 'Hitunglah keliling persegi panjang dengan panjang 10 cm dan lebar 4 cm (dalam cm).', sa: ['28', '28 cm'] },
+    ],
+  },
+];

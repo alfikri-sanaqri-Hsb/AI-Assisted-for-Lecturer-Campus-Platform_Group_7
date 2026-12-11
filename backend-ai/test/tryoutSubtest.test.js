@@ -35,7 +35,7 @@ const handle = async (sql, params = []) => {
   // --- hasil
   if (/FROM tryout_attempts a JOIN users u/.test(s)) return [[{ id: 7, tryout_id: 1, score: '60.00', correct_count: 3, total_questions: 5, submitted_at: 'x', is_premium: 1 }]];
   if (/FROM attempt_answers ans JOIN questions q ON q\.id = ans\.question_id LEFT JOIN tryout_subtests/.test(s)) return [db.attemptRows];
-  if (/GROUP BY s\.id/.test(s)) return [db.attemptSub];
+  if (/FROM tryout_attempt_subtests ts/.test(s)) return [db.attemptSub];
   // --- admin
   if (/SUM\(status = 'published'\) AS published_total/.test(s)) {
     const mine = db.questions.filter((r) => r.tryout_id === params[0]);
@@ -138,12 +138,12 @@ test('siswa: hasil membawa rincian nilai per subtes', async () => {
   seed();
   db.attemptRows = [{ id: 1, subtest_id: 10, question_type: 'multiple_choice', question_text: 'a', option_a: '1', option_b: '2', option_c: '3', option_d: '4', correct_option: 'A', selected_option: 'A', is_correct: 1 }];
   db.attemptSub = [
-    { subtest_id: 10, name: 'Penalaran Umum', duration_minutes: 30, total_questions: 2, correct_count: '2' },
-    { subtest_id: 11, name: 'Matematika', duration_minutes: 45, total_questions: 3, correct_count: '1' },
+    { subtest_id: 10, name: 'Penalaran Umum', duration_minutes: 30, total_questions: 2, correct_count: '2', score: '100.00' },
+    { subtest_id: 11, name: 'Matematika', duration_minutes: 45, total_questions: 3, correct_count: '1', score: '333.33' },
   ];
   const r = await call(studentCtl.getAttemptResult, { params: { attemptId: '7' } });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.data.subtests.map((s) => [s.name, s.correct_count, s.total_questions, s.score]), [['Penalaran Umum', 2, 2, 100], ['Matematika', 1, 3, 33.33]]);
+  assert.deepEqual(r.body.data.subtests.map((s) => [s.name, s.correct_count, s.total_questions, s.score]), [['Penalaran Umum', 2, 2, 100], ['Matematika', 1, 3, 333.33]]);
   assert.equal(r.body.data.review[0].subtest_id, 10);
 });
 

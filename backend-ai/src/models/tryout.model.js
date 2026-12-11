@@ -2,6 +2,7 @@ const pool = require('../config/database');
 const { recordActivity } = require('./progress.model');
 const { toWibDate } = require('../utils/streak');
 const { gradeAnswer } = require('../utils/grading');
+const { hitungSkor } = require('../utils/utbkScore');
 
 async function getTryouts() {
   const [rows] = await pool.query(
@@ -69,7 +70,7 @@ async function submitAttempt(userId, tryoutId, answers) {
     await conn.beginTransaction();
 
     const [questions] = await conn.query(
-      "SELECT id, question_type, correct_option, short_answers FROM questions WHERE tryout_id = ? AND status = 'published'",
+      "SELECT id, subtest_id, question_type, correct_option, short_answers FROM questions WHERE tryout_id = ? AND status = 'published'",
       [tryoutId]
     );
     if (questions.length === 0) {
@@ -79,25 +80,32 @@ async function submitAttempt(userId, tryoutId, answers) {
     }
 
     const given = new Map(answers.map((a) => [Number(a && a.question_id), a]));
-    let correctCount = 0;
-    const rows = questions.map((q) => {
+    const graded = questions.map((q) => {
       const g = gradeAnswer(q, given.get(q.id));
-      correctCount += g.is_correct;
-      return [q.id, g.selected_option, g.answer_text, g.is_correct];
+      return { question_id: q.id, subtest_id: q.subtest_id, selected_option: g.selected_option, answer_text: g.answer_text, is_correct: g.is_correct };
     });
+    const correctCount = graded.reduce((acc, g) => acc + Number(g.is_correct), 0);
 
-    const score = Math.round((correctCount / questions.length) * 10000) / 100;
+    // Skor UTBK skala 0-1000: nilai per subtes + rata-rata (lihat utils/utbkScore.js)
+    const skor = hitungSkor(graded);
 
     const [attempt] = await conn.query(
       `INSERT INTO tryout_attempts (user_id, tryout_id, correct_count, total_questions, score)
        VALUES (?, ?, ?, ?, ?)`,
-      [userId, tryoutId, correctCount, questions.length, score]
+      [userId, tryoutId, correctCount, questions.length, skor.total_score]
     );
 
     await conn.query(
       'INSERT INTO attempt_answers (attempt_id, question_id, selected_option, answer_text, is_correct) VALUES ?',
-      [rows.map((r) => [attempt.insertId, ...r])]
+      [graded.map((g) => [attempt.insertId, g.question_id, g.selected_option, g.answer_text, g.is_correct])]
     );
+
+    if (skor.subtests.length > 0) {
+      await conn.query(
+        'INSERT INTO tryout_attempt_subtests (attempt_id, subtest_id, total_questions, correct_count, score) VALUES ?',
+        [skor.subtests.map((s) => [attempt.insertId, s.subtest_id, s.total_questions, s.correct_count, s.score])]
+      );
+    }
 
     // Catat aktivitas belajar hari ini (untuk streak)
     await recordActivity(conn, userId, toWibDate());
@@ -135,15 +143,13 @@ async function getAttemptResult(userId, attemptId) {
     [attemptId]
   );
 
-  // Rincian nilai per subtes (kosong bila tryout tanpa subtes)
+  // Rincian nilai per subtes yang tersimpan (kosong bila tryout tanpa subtes)
   const [subtestRows] = await pool.query(
-    `SELECT s.id AS subtest_id, s.name, s.duration_minutes, s.sort_order,
-            COUNT(*) AS total_questions, SUM(ans.is_correct) AS correct_count
-       FROM attempt_answers ans
-       JOIN questions q ON q.id = ans.question_id
-       JOIN tryout_subtests s ON s.id = q.subtest_id
-      WHERE ans.attempt_id = ?
-      GROUP BY s.id, s.name, s.duration_minutes, s.sort_order
+    `SELECT ts.subtest_id, s.name, s.duration_minutes, s.sort_order,
+            ts.total_questions, ts.correct_count, ts.score
+       FROM tryout_attempt_subtests ts
+       JOIN tryout_subtests s ON s.id = ts.subtest_id
+      WHERE ts.attempt_id = ?
       ORDER BY s.sort_order, s.id`,
     [attemptId]
   );

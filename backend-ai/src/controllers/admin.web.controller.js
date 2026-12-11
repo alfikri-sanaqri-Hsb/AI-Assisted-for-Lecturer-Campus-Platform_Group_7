@@ -593,6 +593,12 @@ const setMaterialStatus = handler(async (req, res) => {
   if (currentLower === target) {
     return res.json({ success: true, message: 'Status materi tidak berubah', data: material });
   }
+  if (target === 'published' && (material.status === 'draft' || material.status === 'pending_review')) {
+    await contentModel.setMaterialStatus(id, material.status, { status: 'published', is_published: 1, review_note: null });
+    const updated = await contentModel.getMaterial(id);
+    await logAdminAction(req, `Ubah status materi menjadi ${target}`, 'MATERIAL', id, updated.title, reason);
+    return res.json({ success: true, message: `Status materi diubah menjadi ${target}`, data: updated });
+  }
   let action;
   if (target === 'draft') {
     if (material.status === 'published') action = 'unpublish';

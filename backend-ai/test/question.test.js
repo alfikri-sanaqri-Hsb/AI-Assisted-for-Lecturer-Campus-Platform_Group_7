@@ -175,7 +175,7 @@ test('tryout: submit menilai pilihan ganda + isian singkat dan menyimpan answer_
   ]);
   assert.equal(attemptId, 77);
   const att = state.queries.find((x) => /INSERT INTO tryout_attempts/.test(x.sql));
-  assert.deepEqual(att.params.slice(2), [2, 4, 50]); // 2 benar dari 4 = 50
+  assert.deepEqual(att.params.slice(2), [2, 4, 500]); // 2 benar dari 4 = 500 (skala 0-1000)
   const ans = state.queries.find((x) => /INSERT INTO attempt_answers/.test(x.sql));
   assert.match(ans.sql, /answer_text/);
   assert.deepEqual(ans.params[0], [[77, 1, 'A', null, 1], [77, 2, null, 'Kota  Malang', 1], [77, 3, 'D', null, 0], [77, 4, null, null, 0]]);

@@ -27,20 +27,16 @@ function buildReview(rows, isPremium) {
   });
 }
 
-// Rincian per subtes: jumlah benar, total, dan nilai 0-100 tiap subtes
+// Rincian per subtes (nilai tersimpan di tryout_attempt_subtests, skala 0-1000)
 function buildSubtests(subtestRows = []) {
-  return subtestRows.map((s) => {
-    const total = Number(s.total_questions);
-    const correct = Number(s.correct_count || 0);
-    return {
-      subtest_id: s.subtest_id,
-      name: s.name,
-      duration_minutes: s.duration_minutes,
-      total_questions: total,
-      correct_count: correct,
-      score: total ? Math.round((correct / total) * 10000) / 100 : 0,
-    };
-  });
+  return subtestRows.map((s) => ({
+    subtest_id: s.subtest_id,
+    name: s.name,
+    duration_minutes: Number(s.duration_minutes),
+    total_questions: Number(s.total_questions),
+    correct_count: Number(s.correct_count || 0),
+    score: Number(s.score || 0),
+  }));
 }
 
 function formatResult(result) {

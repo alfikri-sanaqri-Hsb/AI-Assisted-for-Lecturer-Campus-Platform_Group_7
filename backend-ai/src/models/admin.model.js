@@ -75,6 +75,17 @@ async function setStudentStatus(id, status) {
 
 // Daftar mentor (tabel mentors + akun login & statistik konten)
 async function listMentors(f) {
+  await pool.query(
+    `INSERT IGNORE INTO mentors (user_id, name, is_active, status)
+     SELECT u.id,
+            COALESCE(NULLIF(TRIM(p.full_name), ''), SUBSTRING_INDEX(u.email, '@', 1)),
+            CASE WHEN u.status = 'active' THEN 1 ELSE 0 END,
+            CASE WHEN u.status = 'active' THEN 'Aktif' ELSE 'Nonaktif' END
+       FROM users u
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       LEFT JOIN mentors m ON m.user_id = u.id
+      WHERE u.role = 'mentor' AND m.id IS NULL`
+  );
   const s = searchClause(f.cari, ['m.name', 'm.subjects', 'm.university', 'u.email']);
   const where = s.where.length ? `WHERE ${s.where.join(' AND ')}` : '';
   const offset = (f.halaman - 1) * f.perHalaman;

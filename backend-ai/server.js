@@ -42,9 +42,17 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 app.use(securityHeaders);
 const PORT = process.env.PORT || 5000;
 
-// 1. CORS: izinkan request dari frontend
+// 1. CORS: izinkan satu atau beberapa origin frontend (pisah koma di FRONTEND_URL)
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(null, false);
+  },
   credentials: true
 }));
 

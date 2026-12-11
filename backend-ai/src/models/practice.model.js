@@ -1,10 +1,12 @@
 const pool = require('../config/database');
 
 // Soal acak untuk latihan. Kunci jawaban tidak diambil di sini.
+// Latihan HANYA memakai bank soal (tryout_id NULL). Soal milik tryout tidak muncul di latihan.
+// Latihan tidak punya timer: hanya tryout yang memakai waktu per subtes.
 async function getPracticeQuestions(subject, limit) {
   const params = [];
-  // Hanya soal yang sudah diterbitkan (published) yang boleh dilihat siswa
-  let where = "WHERE q.status = 'published'";
+  // Hanya soal yang sudah diterbitkan (published) dan bukan milik tryout yang boleh dilihat siswa
+  let where = "WHERE q.status = 'published' AND q.tryout_id IS NULL";
   if (subject) {
     where += ' AND q.subject = ?';
     params.push(subject);
