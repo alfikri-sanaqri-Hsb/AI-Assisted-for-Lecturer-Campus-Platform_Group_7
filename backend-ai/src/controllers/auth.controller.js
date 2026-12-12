@@ -94,7 +94,12 @@ const login = async (req, res, next) => {
     }
 
     const token = generateToken(user);
-    const profile = await userModel.getUserDashboardData(user.id).catch(() => null);
+    let profile = null;
+    try {
+      profile = await userModel.getDashboardData(user.id);
+    } catch {
+      profile = null;
+    }
 
     res.status(200).json({
       success: true,
