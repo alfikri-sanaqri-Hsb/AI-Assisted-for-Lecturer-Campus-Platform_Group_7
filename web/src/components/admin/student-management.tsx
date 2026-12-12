@@ -6,7 +6,7 @@ import {
   type DataTableServerPagination,
 } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
-import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
@@ -59,6 +59,7 @@ export function AdminStudentManagement() {
   const [detailData, setDetailData] = useState<Student | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StudentListItem | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -175,6 +176,24 @@ export function AdminStudentManagement() {
       },
     );
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    const res = await run(
+      target.id,
+      async () => {
+        await studentService.deleteStudent(target.id, "admin");
+        reloadData();
+        if (selectedRow?.id === target.id) {
+          setSelectedRow(null);
+          setDetailData(null);
+        }
+      },
+      { successMessage: `Akun siswa "${target.name}" berhasil dihapus permanen.` },
+    );
+    if (res.ok) setDeleteTarget(null);
+  };
+
   const visibleStudents = useMemo(() => {
     if (!isServerPaginated || statusFilter === "ALL") return students;
     return students.filter((s) => s.status === statusFilter);
@@ -199,19 +218,13 @@ export function AdminStudentManagement() {
     },
     {
       key: "school",
-      header: isServerPaginated ? "Universitas / Sekolah" : "Sekolah & Kelas",
+      header: "Asal Sekolah",
       sortable: !isServerPaginated,
-      exportValue: (row) =>
-        isServerPaginated ? row.university : row.school,
+      exportValue: (row) => row.school || row.university || "",
       render: (row) => (
-        <div>
-          <p className="font-medium text-ink">
-            {(isServerPaginated ? row.university : row.school) || "—"}
-          </p>
-          {!isServerPaginated && row.grade && (
-            <p className="text-xs text-muted">{row.grade}</p>
-          )}
-        </div>
+        <p className="font-medium text-ink">
+          {row.school || row.university || "—"}
+        </p>
       ),
     },
     {
@@ -220,13 +233,24 @@ export function AdminStudentManagement() {
       render: (row) => <span className="text-xs text-ink">{row.phone || "—"}</span>,
     },
     {
-      key: "targetMajor",
-      header: "Target Jurusan & PTN",
+      key: "targetCampus",
+      header: "Target PTN",
       sortable: !isServerPaginated,
-      exportValue: getTargetLabel,
+      exportValue: (row) => row.targetCampus || row.university || "",
       render: (row) => (
         <span className="inline-flex rounded-lg bg-white/70 px-2.5 py-1 text-xs font-semibold text-brand-700 border border-brand-100">
-          {getTargetLabel(row)}
+          {row.targetCampus || row.university || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "targetMajor",
+      header: "Target Jurusan",
+      sortable: !isServerPaginated,
+      exportValue: (row) => row.targetMajor || row.targetLabel || "",
+      render: (row) => (
+        <span className="text-xs font-medium text-ink">
+          {row.targetMajor || row.targetLabel || "—"}
         </span>
       ),
     },
@@ -484,6 +508,18 @@ export function AdminStudentManagement() {
                   <span>Nonaktifkan</span>
                 </button>
               )}
+
+              {!studentDataIsDemo && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDeleteTarget(item)}
+                  title="Hapus Akun Siswa"
+                  className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Icon name="trash" className="size-4" />
+                </button>
+              )}
             </div>
           );
         }}
@@ -557,10 +593,60 @@ export function AdminStudentManagement() {
               </div>
             </div>
 
-            {/* Rincian Identitas & Target PTN */}
+            {/* Grafik Progres Skor UTBK dari Data TryOut Siswa */}
+            <div className="rounded-2xl bg-white/75 p-4 ring-1 ring-line/60 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-ink text-sm">Grafik Progres Skor UTBK</p>
+                <span className="text-[11px] text-muted">
+                  {detailData?.attempts?.length ?? 0} riwayat tryout
+                </span>
+              </div>
+              {detailData?.attempts && detailData.attempts.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-end gap-2 h-36 pt-4 px-2 rounded-xl bg-brand-50/40">
+                    {detailData.attempts.map((att, idx) => {
+                      const pct = Math.max(8, Math.min(100, Math.round((att.score / 1000) * 100)));
+                      return (
+                        <div key={att.id || idx} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                          <span className="text-[10px] font-bold text-brand-700 tabular-nums">
+                            {att.score}
+                          </span>
+                          <div
+                            title={`${att.tryoutTitle}: ${att.score}`}
+                            style={{ height: `${pct}%` }}
+                            className="w-full max-w-10 rounded-t-lg bg-gradient-to-t from-brand-600 to-brand-400 transition-all"
+                          />
+                          <span className="w-full truncate text-center text-[10px] text-muted">
+                            TO {idx + 1}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="grid gap-1.5 max-h-28 overflow-y-auto scrollbar-thin text-[11px]">
+                    {detailData.attempts.map((att, idx) => (
+                      <div key={att.id || idx} className="flex items-center justify-between rounded-lg bg-white/80 px-2.5 py-1 ring-1 ring-line/40">
+                        <span className="truncate font-medium text-ink">
+                          {idx + 1}. {att.tryoutTitle}
+                        </span>
+                        <span className="shrink-0 font-bold text-brand-700 tabular-nums ml-2">
+                          Skor {att.score}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="py-4 text-center text-xs text-muted">
+                  Siswa belum memiliki riwayat pengerjaan tryout pada aplikasi Mobile.
+                </p>
+              )}
+            </div>
+
+            {/* Rincian Identitas & Target PTN (Dipisah Jelas) */}
             <div className="rounded-2xl bg-white/75 p-4 ring-1 ring-line/60 space-y-2.5 text-xs">
               <p className="font-bold text-ink text-sm">Informasi Akun &amp; Target Akademik</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <div>
                   <span className="text-muted">No. Telepon / WhatsApp:</span>
                   <p className="font-semibold text-ink">
@@ -570,18 +656,24 @@ export function AdminStudentManagement() {
                   </p>
                 </div>
                 <div>
-                  <span className="text-muted">Asal Sekolah / Universitas:</span>
+                  <span className="text-muted">Asal Sekolah:</span>
                   <p className="font-semibold text-ink">
-                    {detailData?.school || selectedRow.university || selectedRow.school || "—"}
+                    {detailData?.school || selectedRow.school || "—"}
                   </p>
                 </div>
                 <div>
-                  <span className="text-muted">Target Jurusan &amp; PTN:</span>
+                  <span className="text-muted">Target PTN:</span>
                   <p className="font-semibold text-brand-700">
-                    {detailData?.targetMajor || getTargetLabel(selectedRow)}
+                    {detailData?.targetCampus || selectedRow.targetCampus || selectedRow.university || "—"}
                   </p>
                 </div>
                 <div>
+                  <span className="text-muted">Target Jurusan:</span>
+                  <p className="font-semibold text-brand-700">
+                    {detailData?.targetMajor || selectedRow.targetMajor || selectedRow.targetLabel || "—"}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
                   <span className="text-muted">Tanggal Pendaftaran (Mobile):</span>
                   <p className="font-semibold text-ink">
                     {formatDateTimeId(detailData?.joinedAt || selectedRow.joinedAt || "") || "—"}
@@ -590,9 +682,19 @@ export function AdminStudentManagement() {
               </div>
             </div>
 
-            {/* Aksi Kelola Status Akun */}
+            {/* Aksi Kelola Status & Hapus Akun */}
             {!studentDataIsDemo && (
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isPending(selectedRow.id)}
+                  onClick={() => setDeleteTarget(selectedRow)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Icon name="trash" className="size-4" />
+                  <span>Hapus Akun Siswa</span>
+                </button>
+
                 {modalStatus !== "Aktif" ? (
                   <button
                     type="button"
@@ -608,7 +710,7 @@ export function AdminStudentManagement() {
                     type="button"
                     disabled={isPending(selectedRow.id)}
                     onClick={() => void handleToggleStatus(selectedRow, "Nonaktif")}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Icon name="close" className="size-4" />
                     <span>Nonaktifkan Akun</span>
@@ -619,6 +721,16 @@ export function AdminStudentManagement() {
           </div>
         )}
       </GlassModal>
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        title="Hapus Akun Siswa?"
+        message={`Akun siswa "${deleteTarget?.name || ""}" beserta seluruh riwayat tryout dan progresnya akan dihapus permanen. Lanjutkan?`}
+        confirmLabel="Ya, Hapus Permanen"
+        confirmVariant="danger"
+      />
     </>
   );
 }

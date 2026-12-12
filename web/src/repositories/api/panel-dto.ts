@@ -129,6 +129,7 @@ export function mapMaterial(raw: unknown): LearningMaterial {
     format: (optStr(r.format) as MaterialFormat | undefined) ?? "Modul Ringkasan",
     content: str(r.content ?? r.description ?? r.contentUrl),
     summary: str(r.description ?? r.summary),
+    imageUrl: optStr(r.imageUrl),
     authorId: str(r.authorId),
     authorName: str(r.authorName, "Tim Akademik"),
     status,
@@ -175,6 +176,25 @@ export function mapQuestion(raw: unknown): QuestionBankItem {
       })
     : buildOptionsFromFlat(r);
 
+  let shortAnswers: string[] | undefined;
+  if (Array.isArray(r.shortAnswers)) {
+    shortAnswers = r.shortAnswers.map((s) => str(s)).filter(Boolean);
+  } else if (typeof r.shortAnswers === "string" && r.shortAnswers.trim()) {
+    try {
+      const parsed = JSON.parse(r.shortAnswers);
+      if (Array.isArray(parsed)) {
+        shortAnswers = parsed.map((s) => str(s)).filter(Boolean);
+      }
+    } catch {
+      shortAnswers = [r.shortAnswers.trim()];
+    }
+  }
+  const questionType: "multiple_choice" | "short_answer" =
+    str(r.questionType).toLowerCase() === "short_answer" ||
+    (shortAnswers && shortAnswers.length > 0)
+      ? "short_answer"
+      : "multiple_choice";
+
   return {
     id: str(r.id),
     code: str(r.code, r.id !== undefined ? `SOAL-${str(r.id)}` : "SOAL"),
@@ -183,6 +203,8 @@ export function mapQuestion(raw: unknown): QuestionBankItem {
     difficulty: mapDifficulty(r.difficulty),
     questionText: str(r.questionText),
     imageUrl: optStr(r.imageUrl),
+    questionType,
+    shortAnswers,
     options,
     correctAnswer: (str(r.correctAnswer ?? r.correctOption, "A").toUpperCase() as QuestionBankItem["correctAnswer"]),
     explanation: str(r.explanation),
@@ -272,6 +294,7 @@ export function mapMentorProfile(raw: unknown): MentorProfile {
     name: str(r.name),
     email: str(r.email),
     phone: str(r.phone),
+    photoUrl: optStr(r.photoUrl ?? r.profilePicture),
     title: str(r.title),
     subject: str(r.subject),
     bio: str(r.bio),

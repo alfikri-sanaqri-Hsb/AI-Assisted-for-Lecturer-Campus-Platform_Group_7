@@ -23,9 +23,8 @@ export async function uploadFile(
 
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("purpose", purpose);
 
-  const endpoint = `${API_BASE_URL.replace(/\/$/, "")}/uploads`;
+  const endpoint = `${API_BASE_URL.replace(/\/$/, "")}/uploads?purpose=${encodeURIComponent(purpose)}`;
   let response: Response;
   try {
     response = await fetch(endpoint, {

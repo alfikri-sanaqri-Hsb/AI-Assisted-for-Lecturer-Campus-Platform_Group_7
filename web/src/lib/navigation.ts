@@ -32,6 +32,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       title: "Akademik",
       items: [
         { label: "Materi Pembelajaran", icon: "book", href: "/admin/materials" },
+        { label: "Flashcard", icon: "flashcard", href: "/admin/flashcards" },
         { label: "Bank Soal", icon: "file", href: "/admin/question-bank" },
         { label: "Paket TryOut", icon: "clipboard", href: "/admin/tryout-packages" },
         { label: "Jadwal", icon: "calendar", href: "/admin/schedules" },

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiRequestError } from "@/lib/api/errors";
 import { authService } from "@/lib/auth/auth-service";
@@ -187,6 +188,16 @@ export function LoginForm() {
           </>
         )}
       </button>
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-muted">Lupa kata sandi akun?</span>
+        <Link
+          href="/reset-password"
+          className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+        >
+          Reset Kata Sandi &rarr;
+        </Link>
+      </div>
+
       <p className="text-center text-xs leading-5 text-muted">
         Gunakan akun Admin atau Mentor yang telah terdaftar.
       </p>

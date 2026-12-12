@@ -13,6 +13,7 @@ export interface LearningMaterial {
   format: MaterialFormat;
   content: string;
   summary: string;
+  imageUrl?: string;
   authorId: string;
   authorName: string;
   status: ContentStatus;

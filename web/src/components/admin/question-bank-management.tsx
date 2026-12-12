@@ -35,6 +35,7 @@ export function AdminQuestionBankManagement() {
   // Modal Detail Lengkap Soal (Teks, Opsi A-E, Pembahasan, Status Duplikasi)
   const [viewDetailItem, setViewDetailItem] = useState<QuestionBankItem | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
 
   const loadData = async () => {
     try {
@@ -351,11 +352,14 @@ export function AdminQuestionBankManagement() {
       <div className="mb-3 flex justify-end">
         <button
           type="button"
-          onClick={() => setBatchModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200/70 hover:bg-brand-100 transition-colors cursor-pointer"
+          onClick={() => {
+            setEditingQuestion(null);
+            setBatchModalOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-600 transition-colors cursor-pointer"
         >
-          <Icon name="image" className="size-4" />
-          <span>Tambah Banyak Soal &amp; Unggah Gambar</span>
+          <Icon name="plus" className="size-4" />
+          <span>Tambah Soal &amp; Gambar</span>
         </button>
       </div>
 
@@ -390,11 +394,9 @@ export function AdminQuestionBankManagement() {
             ],
           },
         ]}
-        formFields={questionFormFields}
-        onItemCreate={handleCreateQuestion}
-        onItemUpdate={handleUpdateQuestion}
+        onDelete={handleDeleteQuestion}
         onItemDelete={handleDeleteQuestion}
-        capabilities={{ create: true, edit: true, delete: true }}
+        capabilities={{ create: false, edit: false, delete: true }}
         customRowActions={(item) => {
           const busy = isPending(item.id);
           return (
@@ -409,20 +411,18 @@ export function AdminQuestionBankManagement() {
                 <Icon name="info" className="size-4" />
               </button>
 
-              {/* Aksi Verifikasi & Status untuk Admin */}
-              {item.status === "DRAFT" && (
-                <button
-                  type="button"
-                  onClick={() => void handlePublish(item)}
-                  disabled={busy}
-                  aria-busy={busy || undefined}
-                  title="Terbitkan Langsung"
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Icon name="check" className="size-3.5" />
-                  <span>Terbitkan</span>
-                </button>
-              )}
+              {/* Tombol Edit Soal & Status */}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingQuestion(item);
+                  setBatchModalOpen(true);
+                }}
+                title="Edit Soal, Gambar & Status"
+                className="grid size-8 place-items-center rounded-lg text-amber-600 hover:bg-amber-50 transition-colors"
+              >
+                <Icon name="edit" className="size-4" />
+              </button>
 
               {item.status === "SUBMITTED" && (
                 <>
@@ -484,8 +484,12 @@ export function AdminQuestionBankManagement() {
 
       <BatchQuestionModal
         isOpen={batchModalOpen}
-        onClose={() => setBatchModalOpen(false)}
+        onClose={() => {
+          setBatchModalOpen(false);
+          setEditingQuestion(null);
+        }}
         role="admin"
+        editingQuestion={editingQuestion}
         onSaved={loadData}
       />
 
@@ -518,36 +522,55 @@ export function AdminQuestionBankManagement() {
               <p className="font-bold text-muted text-xs uppercase tracking-wider mb-2">Narasi Soal:</p>
               <p className="text-ink leading-relaxed whitespace-pre-wrap">{viewDetailItem.questionText}</p>
               {viewDetailItem.imageUrl && (
-                <div className="mt-3 p-2 bg-slate-50 rounded-lg border border-slate-200 text-xs text-muted">
-                  [Gambar pendukung soal: {viewDetailItem.imageUrl}]
+                <div className="mt-3">
+                  <img
+                    src={viewDetailItem.imageUrl}
+                    alt="Gambar pendukung soal"
+                    className="max-h-56 rounded-xl object-contain ring-1 ring-line bg-white"
+                  />
                 </div>
               )}
             </div>
 
-            {/* Pilihan Jawaban A-E */}
+            {/* Pilihan Jawaban A-E atau Kunci Esai / Isian Singkat */}
             <div className="rounded-xl border border-line/80 bg-white/70 p-4 space-y-2">
-              <p className="font-bold text-muted text-xs uppercase tracking-wider mb-1">Pilihan Jawaban:</p>
-              {viewDetailItem.options.map((opt) => {
-                const isCorrect = opt.key === viewDetailItem.correctAnswer;
-                return (
-                  <div
-                    key={opt.key}
-                    className={`flex items-start gap-2.5 rounded-lg p-2.5 transition-colors ${
-                      isCorrect
-                        ? "bg-emerald-50/80 border border-emerald-300 font-semibold text-emerald-950"
-                        : "bg-white/60 border border-line/60 text-ink"
-                    }`}
-                  >
-                    <span className="font-bold shrink-0">{opt.key}.</span>
-                    <span className="flex-1">{opt.text}</span>
-                    {isCorrect && (
-                      <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        Kunci Jawaban
-                      </span>
-                    )}
+              {viewDetailItem.questionType === "short_answer" ? (
+                <>
+                  <p className="font-bold text-muted text-xs uppercase tracking-wider mb-1">
+                    Kunci Jawaban Esai / Isian Singkat:
+                  </p>
+                  <div className="rounded-lg bg-emerald-50/80 border border-emerald-300 p-3 font-semibold text-emerald-950">
+                    {viewDetailItem.shortAnswers && viewDetailItem.shortAnswers.length > 0
+                      ? viewDetailItem.shortAnswers.join(" / ")
+                      : "Belum ada kunci jawaban"}
                   </div>
-                );
-              })}
+                </>
+              ) : (
+                <>
+                  <p className="font-bold text-muted text-xs uppercase tracking-wider mb-1">Pilihan Jawaban:</p>
+                  {viewDetailItem.options.map((opt) => {
+                    const isCorrect = opt.key === viewDetailItem.correctAnswer;
+                    return (
+                      <div
+                        key={opt.key}
+                        className={`flex items-start gap-2.5 rounded-lg p-2.5 transition-colors ${
+                          isCorrect
+                            ? "bg-emerald-50/80 border border-emerald-300 font-semibold text-emerald-950"
+                            : "bg-white/60 border border-line/60 text-ink"
+                        }`}
+                      >
+                        <span className="font-bold shrink-0">{opt.key}.</span>
+                        <span className="flex-1">{opt.text}</span>
+                        {isCorrect && (
+                          <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            Kunci Jawaban
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
             </div>
 
             {/* Pembahasan */}

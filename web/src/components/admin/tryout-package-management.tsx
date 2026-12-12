@@ -138,6 +138,7 @@ export function AdminTryoutManagement() {
   };
 
   const handleUpdateTryout = async (id: string | number, values: Record<string, string | number>) => {
+    const existing = tryouts.find((t) => t.id === String(id));
     await tryoutService.updateTryoutContent(
       String(id),
       {
@@ -146,10 +147,19 @@ export function AdminTryoutManagement() {
         description: String(values.description || ""),
         durationMinutes: Number(values.durationMinutes) || 195,
         totalQuestions: Number(values.totalQuestions) || 155,
-        status: values.status as ContentStatus | undefined,
       },
       "admin",
     );
+    const nextStatus = values.status as ContentStatus | undefined;
+    if (nextStatus && existing && nextStatus !== existing.status) {
+      if (nextStatus === "PUBLISHED") {
+        await tryoutService.publishTryout(String(id), ADMIN_NAME);
+      } else if (nextStatus === "APPROVED") {
+        await tryoutService.approveTryout(String(id), ADMIN_NAME);
+      } else if (nextStatus === "DEACTIVATED" || nextStatus === "DRAFT") {
+        await tryoutService.deactivateTryout(String(id), ADMIN_NAME, "Diubah ke nonaktif/draf oleh Admin.");
+      }
+    }
     await loadData();
   };
 
@@ -228,6 +238,7 @@ export function AdminTryoutManagement() {
         description="Periksa komposisi paket simulasi, bobot subtes, setujui permohonan penerbitan, atau tangani permohonan penarikan paket dari mentor."
         columns={columns}
         data={tryouts}
+        mode="controlled"
         onRefresh={loadData}
         searchPlaceholder="Cari judul tryout, target batch, atau mentor..."
         searchKeys={["title", "targetBatch", "authorName", "description"]}
@@ -306,7 +317,7 @@ export function AdminTryoutManagement() {
                 </button>
               )}
 
-              {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
+              {(item.status === "APPROVED" || item.status === "DEACTIVATED") && (
                 <button
                   type="button"
                   onClick={() => void handlePublish(item)}

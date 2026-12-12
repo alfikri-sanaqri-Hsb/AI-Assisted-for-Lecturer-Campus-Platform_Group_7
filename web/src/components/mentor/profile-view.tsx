@@ -63,6 +63,10 @@ export function MentorProfileView() {
       const data = await settingsService.getMentorProfile(mentorId);
       setProfile(data);
       setInitialProfile(data);
+      if (data.photoUrl) {
+        setAvatarUrl(data.photoUrl);
+        if (session) sessionStore.set({ ...session, displayName: data.name || session.displayName, avatarUrl: data.photoUrl });
+      }
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Profil mentor gagal dimuat.");
     } finally {
@@ -227,23 +231,18 @@ export function MentorProfileView() {
             <Icon name="upload" className="size-3.5" />
             <span>{uploadingPhoto ? "Mengunggah..." : "Unggah / Ganti Foto"}</span>
           </button>
+          <p className="mt-1 text-[10px] text-muted">Format: JPG, JPEG, PNG, WEBP · Maks. 10 MB</p>
 
           <h2 className="mt-4 text-base font-bold text-ink">{profile.name}</h2>
           <p className="text-xs text-brand-600 font-semibold">{profile.title || "Mentor Akademik"}</p>
           <p className="text-xs text-muted mt-0.5">{profile.email || "-"}</p>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line/60 pt-4">
+          <div className="mt-5 border-t border-line/60 pt-4">
             <div className="rounded-xl bg-white/70 p-3 border border-line/60">
               <p className="text-sm sm:text-base font-bold text-brand-600">
                 {profile.rating !== null && profile.rating > 0 ? `${formatRating(profile.rating)} ⭐` : "Belum tersedia"}
               </p>
-              <p className="text-[11px] text-muted">Rating Siswa</p>
-            </div>
-            <div className="rounded-xl bg-white/70 p-3 border border-line/60">
-              <p className="text-sm sm:text-base font-bold text-ink">
-                {profile.totalStudentsAssisted !== null ? profile.totalStudentsAssisted : "Belum tersedia"}
-              </p>
-              <p className="text-[11px] text-muted">Siswa Didampingi</p>
+              <p className="text-[11px] text-muted">Rating Pengajaran</p>
             </div>
           </div>
 

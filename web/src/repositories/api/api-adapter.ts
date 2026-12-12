@@ -191,6 +191,17 @@ export class ApiStudentRepository implements IStudentRepository {
       avgScoreRaw === null || avgScoreRaw === undefined || avgScoreRaw === ""
         ? 0
         : Number(avgScoreRaw);
+    const attempts = Array.isArray(raw.attempts)
+      ? raw.attempts.map((item) => {
+          const a = isRecord(item) ? item : {};
+          return {
+            id: String(a.id ?? ""),
+            tryoutTitle: String(a.tryoutTitle ?? "TryOut"),
+            score: Number(a.score ?? 0),
+            createdAt: typeof a.createdAt === "string" ? a.createdAt : "",
+          };
+        })
+      : [];
     return {
       id: String(raw.id ?? id),
       name: String(raw.name ?? ""),
@@ -206,6 +217,7 @@ export class ApiStudentRepository implements IStudentRepository {
       joinedAt: typeof raw.joinedAt === "string" ? raw.joinedAt : "",
       lastActive: typeof raw.lastActive === "string" ? raw.lastActive : undefined,
       notes: typeof raw.notes === "string" ? raw.notes : undefined,
+      attempts,
     };
   }
 
@@ -378,6 +390,7 @@ export class ApiMaterialRepository implements IMaterialRepository {
         title: data.title,
         description: data.summary,
         content: data.content,
+        imageUrl: data.imageUrl || undefined,
         status: role === "admin" && data.status === "PUBLISHED" ? "published" : undefined,
       },
     });
@@ -394,6 +407,7 @@ export class ApiMaterialRepository implements IMaterialRepository {
         title: data.title,
         description: data.summary,
         content: data.content,
+        imageUrl: data.imageUrl || undefined,
       },
     });
     return mapMaterial(raw);

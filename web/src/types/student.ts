@@ -2,6 +2,13 @@ import type { PaginationQuery } from "./pagination";
 
 export type StudentStatus = "Aktif" | "Nonaktif" | "Menunggu Aktivasi";
 
+export interface StudentAttemptPoint {
+  id: string;
+  tryoutTitle: string;
+  score: number;
+  createdAt: string;
+}
+
 export interface Student {
   id: string;
   name: string;
@@ -19,6 +26,7 @@ export interface Student {
   assignedMentorName?: string;
   lastActive?: string;
   notes?: string;
+  attempts?: StudentAttemptPoint[];
 }
 
 export type StudentPageSort = "terbaru" | "nama" | "email" | "tryout" | "skor";

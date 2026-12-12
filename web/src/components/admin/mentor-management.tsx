@@ -250,10 +250,14 @@ export function AdminMentorManagement() {
           },
         ]}
         formFields={formFields}
+        mode="controlled"
+        onCreate={handleCreate}
+        onUpdate={handleUpdate}
+        onDelete={handleDelete}
         onItemCreate={handleCreate}
         onItemUpdate={handleUpdate}
         onItemDelete={handleDelete}
-        capabilities={{ delete: true }}
+        capabilities={{ create: true, edit: true, delete: true }}
         fieldLabels={{
           name: "Nama Lengkap & Gelar",
           email: "Email Resmi",

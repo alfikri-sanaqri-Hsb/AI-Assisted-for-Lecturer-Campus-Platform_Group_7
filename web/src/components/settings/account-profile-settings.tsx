@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Icon } from "@/components/ui/icon";
 import { request as fetchApi } from "@/lib/api/http";
 import { uploadFile } from "@/lib/api/upload";
@@ -24,6 +24,35 @@ export function AccountProfileSettings() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!realAuth) return;
+    let cancelled = false;
+    void fetchApi<Record<string, unknown>>("/users/dashboard")
+      .then((data) => {
+        if (cancelled || !data) return;
+        const dbName = typeof data.fullName === "string" ? data.fullName : "";
+        const dbPhone = typeof data.phoneNumber === "string" ? data.phoneNumber : "";
+        const dbPic = typeof data.profilePicture === "string" ? data.profilePicture : "";
+        if (dbName) setFullName(dbName);
+        if (dbPhone) setPhone(dbPhone);
+        if (dbPic) setAvatarUrl(dbPic);
+        const current = sessionStore.get();
+        if (current) {
+          sessionStore.set({
+            ...current,
+            ...(dbName ? { displayName: dbName } : {}),
+            ...(dbPic ? { avatarUrl: dbPic } : {}),
+          });
+        }
+      })
+      .catch(() => {
+        /* fallback ke data sesi lokal bila endpoint dashboard belum tersedia */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [realAuth]);
 
   const initials = (fullName || session?.email || "AD").trim().slice(0, 2).toUpperCase();
 
@@ -163,7 +192,7 @@ export function AccountProfileSettings() {
               <Icon name="upload" className="size-3.5" />
               <span>{uploadingPhoto ? "Mengunggah..." : "Unggah / Ganti Foto"}</span>
             </button>
-            <p className="mt-1 text-[11px] text-muted">Format JPG, PNG, atau WebP (maks. 2MB).</p>
+            <p className="mt-1 text-[11px] text-muted">Format: JPG, JPEG, PNG, WEBP · Maks. 10 MB.</p>
           </div>
         </div>
 

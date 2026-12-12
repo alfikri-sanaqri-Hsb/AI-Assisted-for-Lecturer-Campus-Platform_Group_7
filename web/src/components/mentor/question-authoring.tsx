@@ -20,6 +20,7 @@ export function MentorQuestionAuthoring() {
   // Modal Detail & Kunci
   const [detailItem, setDetailItem] = useState<QuestionBankItem | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
 
   const loadData = async () => {
     try {
@@ -236,11 +237,14 @@ export function MentorQuestionAuthoring() {
       <div className="mb-3 flex justify-end">
         <button
           type="button"
-          onClick={() => setBatchModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200/70 hover:bg-brand-100 transition-colors cursor-pointer"
+          onClick={() => {
+            setEditingQuestion(null);
+            setBatchModalOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-600 transition-colors cursor-pointer"
         >
-          <Icon name="image" className="size-4" />
-          <span>Tambah Banyak Soal &amp; Unggah Gambar</span>
+          <Icon name="plus" className="size-4" />
+          <span>Tambah Soal &amp; Gambar</span>
         </button>
       </div>
 
@@ -273,13 +277,10 @@ export function MentorQuestionAuthoring() {
             ],
           },
         ]}
-        formFields={formFields}
-        onItemCreate={handleCreate}
-        onItemUpdate={handleUpdate}
+        onDelete={handleDelete}
         onItemDelete={handleDelete}
-        canEditRow={(item) => item.status !== "PUBLISHED"}
         canDeleteRow={(item) => item.status === "DRAFT" || item.status === "REJECTED"}
-        capabilities={{ delete: true }}
+        capabilities={{ create: false, edit: false, delete: true }}
         customRowActions={(item) => (
           <div className="flex items-center gap-1 mr-1">
             <button
@@ -290,6 +291,20 @@ export function MentorQuestionAuthoring() {
             >
               <Icon name="info" className="size-4" />
             </button>
+
+            {item.status !== "PUBLISHED" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingQuestion(item);
+                  setBatchModalOpen(true);
+                }}
+                title="Edit Soal & Gambar"
+                className="grid size-8 place-items-center rounded-lg text-amber-600 hover:bg-amber-50 transition-colors"
+              >
+                <Icon name="edit" className="size-4" />
+              </button>
+            )}
 
             {/* Tombol Ajukan ke Admin jika DRAFT atau REJECTED */}
             {(item.status === "DRAFT" || item.status === "REJECTED") && (
@@ -310,8 +325,12 @@ export function MentorQuestionAuthoring() {
 
       <BatchQuestionModal
         isOpen={batchModalOpen}
-        onClose={() => setBatchModalOpen(false)}
+        onClose={() => {
+          setBatchModalOpen(false);
+          setEditingQuestion(null);
+        }}
         role="mentor"
+        editingQuestion={editingQuestion}
         onSaved={loadData}
       />
 

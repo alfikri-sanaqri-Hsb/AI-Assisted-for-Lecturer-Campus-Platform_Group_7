@@ -14,6 +14,7 @@ export interface MentorProfile {
   name: string;
   email: string;
   phone: string;
+  photoUrl?: string;
   title: string;
   subject: string;
   bio: string;

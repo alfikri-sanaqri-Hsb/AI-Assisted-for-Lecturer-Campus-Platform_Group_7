@@ -24,6 +24,8 @@ export interface QuestionBankItem {
   difficulty: QuestionDifficulty;
   questionText: string;
   imageUrl?: string;
+  questionType?: "multiple_choice" | "short_answer";
+  shortAnswers?: string[];
   options: QuestionOption[];
   correctAnswer: "A" | "B" | "C" | "D" | "E";
   explanation: string;

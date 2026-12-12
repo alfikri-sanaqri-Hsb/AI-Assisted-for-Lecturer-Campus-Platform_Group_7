@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { MaterialFormModal, type MaterialFormPayload } from "@/components/shared/material-form-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState, LoadingState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
@@ -27,6 +28,8 @@ export function AdminMaterialManagement() {
 
   // Modal Detail Isi Materi
   const [viewItem, setViewItem] = useState<LearningMaterial | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState<LearningMaterial | null>(null);
 
   // Modal Riwayat Audit
   const [historyItem, setHistoryItem] = useState<LearningMaterial | null>(null);
@@ -193,6 +196,50 @@ export function AdminMaterialManagement() {
     await loadData();
   };
 
+  const handleSaveMaterialModal = async (payload: MaterialFormPayload, editingId?: string) => {
+    if (editingId) {
+      await materialService.updateMaterialContent(
+        editingId,
+        {
+          title: payload.title,
+          subtest: payload.subtest,
+          format: payload.format,
+          summary: payload.summary,
+          content: payload.content,
+          imageUrl: payload.imageUrl,
+        },
+        "admin",
+      );
+      if (editingMaterial && payload.status !== editingMaterial.status) {
+        if (payload.status === "PUBLISHED") {
+          await materialService.publishMaterial(editingId, ADMIN_NAME);
+        } else if (payload.status === "APPROVED") {
+          await materialService.approveMaterial(editingId, ADMIN_NAME);
+        } else if (payload.status === "DEACTIVATED" || payload.status === "DRAFT") {
+          await materialService.deactivateMaterial(editingId, ADMIN_NAME, "Diubah ke draf/nonaktif oleh Admin.");
+        }
+      }
+    } else {
+      await materialService.createMaterial(
+        {
+          title: payload.title,
+          subtest: payload.subtest,
+          format: payload.format,
+          summary: payload.summary,
+          content: payload.content,
+          imageUrl: payload.imageUrl,
+          authorId: MOCK_IDENTITIES.admin.id,
+          authorName: ADMIN_NAME,
+          status: payload.status,
+          isActive: payload.status === "PUBLISHED",
+          totalAccess: 0,
+        },
+        "admin",
+      );
+    }
+    await loadData();
+  };
+
   const handleDeleteMaterial = async (id: string | number) => {
     await materialService.deleteMaterial(String(id), "admin");
     await loadData();
@@ -259,6 +306,19 @@ export function AdminMaterialManagement() {
       {notice && (
         <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} />
       )}
+      <div className="mb-3 flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            setEditingMaterial(null);
+            setFormOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-600 transition-colors cursor-pointer"
+        >
+          <Icon name="plus" className="size-4" />
+          <span>Tambah Materi &amp; Gambar</span>
+        </button>
+      </div>
       <DataTable<LearningMaterial>
         title="Kurikulum Materi Pembelajaran Platform"
         description="Tinjau naskah yang diajukan Mentor/Tim Akademik, terbitkan materi yang lolos kurasi, atau nonaktifkan materi terbit."
@@ -290,14 +350,9 @@ export function AdminMaterialManagement() {
             ],
           },
         ]}
-        formFields={materialFormFields}
-        onCreate={handleCreateMaterial}
-        onUpdate={handleUpdateMaterial}
         onDelete={handleDeleteMaterial}
-        onItemCreate={handleCreateMaterial}
-        onItemUpdate={handleUpdateMaterial}
         onItemDelete={handleDeleteMaterial}
-        capabilities={{ create: true, edit: true, delete: true }}
+        capabilities={{ create: false, edit: false, delete: true }}
         fieldLabels={{
           title: "Judul Materi",
           subtest: "Mata Uji Subtes",
@@ -323,6 +378,20 @@ export function AdminMaterialManagement() {
                 className="grid size-8 place-items-center rounded-lg text-brand-600 hover:bg-brand-50 transition-colors"
               >
                 <Icon name="info" className="size-4" />
+              </button>
+
+              {/* Tombol Edit Materi & Gambar */}
+              <button
+                type="button"
+                onClick={async () => {
+                  const full = await materialService.getMaterialById(item.id).catch(() => null);
+                  setEditingMaterial(full || item);
+                  setFormOpen(true);
+                }}
+                title="Edit Materi & Gambar"
+                className="grid size-8 place-items-center rounded-lg text-amber-600 hover:bg-amber-50 transition-colors"
+              >
+                <Icon name="edit" className="size-4" />
               </button>
 
               {/* Tombol Lihat Riwayat Transisi Status */}
@@ -362,7 +431,7 @@ export function AdminMaterialManagement() {
                 </>
               )}
 
-              {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
+              {(item.status === "APPROVED" || item.status === "DEACTIVATED") && (
                 <button
                   type="button"
                   onClick={() => void handlePublish(item)}
@@ -391,6 +460,17 @@ export function AdminMaterialManagement() {
           );
         }}
         exportFileName="materi-pembelajaran-admin"
+      />
+
+      <MaterialFormModal
+        isOpen={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingMaterial(null);
+        }}
+        role="admin"
+        editing={editingMaterial}
+        onSubmit={handleSaveMaterialModal}
       />
 
       {/* Modal Detail Isi Materi */}

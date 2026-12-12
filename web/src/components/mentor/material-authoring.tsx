@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { MaterialFormModal, type MaterialFormPayload } from "@/components/shared/material-form-modal";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/async-state";
 import { materialService } from "@/services";
@@ -19,6 +20,8 @@ export function MentorMaterialAuthoring() {
 
   // Modal Detail & Riwayat
   const [detailItem, setDetailItem] = useState<LearningMaterial | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState<LearningMaterial | null>(null);
 
   const loadData = async () => {
     try {
@@ -164,6 +167,42 @@ export function MentorMaterialAuthoring() {
     }
   };
 
+  const handleSaveMaterialModal = async (payload: MaterialFormPayload, editingId?: string) => {
+    if (editingId) {
+      await materialService.updateMaterialContent(
+        editingId,
+        {
+          title: payload.title,
+          subtest: payload.subtest,
+          format: payload.format,
+          summary: payload.summary,
+          content: payload.content,
+          imageUrl: payload.imageUrl,
+        },
+        "mentor",
+        ACTIVE_MOCK_MENTOR.id,
+      );
+    } else {
+      await materialService.createMaterial(
+        {
+          title: payload.title,
+          subtest: payload.subtest,
+          format: payload.format,
+          summary: payload.summary,
+          content: payload.content,
+          imageUrl: payload.imageUrl,
+          authorId: ACTIVE_MOCK_MENTOR.id,
+          authorName: ACTIVE_MOCK_MENTOR.name,
+          status: "DRAFT",
+          isActive: false,
+          totalAccess: 0,
+        },
+        "mentor",
+      );
+    }
+    await loadData();
+  };
+
   const handleDelete = async (id: string | number) => {
     try {
       await materialService.deleteMaterial(String(id), "mentor", ACTIVE_MOCK_MENTOR.id);
@@ -180,6 +219,19 @@ export function MentorMaterialAuthoring() {
 
   return (
     <>
+      <div className="mb-3 flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            setEditingMaterial(null);
+            setFormOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-600 transition-colors cursor-pointer"
+        >
+          <Icon name="plus" className="size-4" />
+          <span>Tambah Materi &amp; Gambar</span>
+        </button>
+      </div>
       <DataTable<LearningMaterial>
         title="Koleksi Materi Pembelajaran Saya"
         description="Susun modul ringkasan teori, latihan soal, simpan draf, ajukan verifikasi ke administrator, dan perbaiki naskah yang ditolak."
@@ -200,13 +252,10 @@ export function MentorMaterialAuthoring() {
             ],
           },
         ]}
-        formFields={formFields}
-        onItemCreate={handleCreate}
-        onItemUpdate={handleUpdate}
+        onDelete={handleDelete}
         onItemDelete={handleDelete}
-        canEditRow={(item) => item.status !== "PUBLISHED"}
         canDeleteRow={(item) => item.status === "DRAFT" || item.status === "REJECTED"}
-        capabilities={{ delete: true }}
+        capabilities={{ create: false, edit: false, delete: true }}
         fieldLabels={{
           title: "Judul Modul",
           subtest: "Mata Uji Subtes",
@@ -228,6 +277,20 @@ export function MentorMaterialAuthoring() {
               <Icon name="info" className="size-4" />
             </button>
 
+            {item.status !== "PUBLISHED" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingMaterial(item);
+                  setFormOpen(true);
+                }}
+                title="Edit Materi & Gambar"
+                className="grid size-8 place-items-center rounded-lg text-amber-600 hover:bg-amber-50 transition-colors"
+              >
+                <Icon name="edit" className="size-4" />
+              </button>
+            )}
+
             {/* Tombol Ajukan ke Admin jika DRAFT atau REJECTED */}
             {(item.status === "DRAFT" || item.status === "REJECTED") && (
               <button
@@ -243,6 +306,17 @@ export function MentorMaterialAuthoring() {
           </div>
         )}
         exportFileName="materi-mentor-sahabat-alfary"
+      />
+
+      <MaterialFormModal
+        isOpen={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingMaterial(null);
+        }}
+        role="mentor"
+        editing={editingMaterial}
+        onSubmit={handleSaveMaterialModal}
       />
 
       {/* Modal Detail Materi & Catatan Revisi */}

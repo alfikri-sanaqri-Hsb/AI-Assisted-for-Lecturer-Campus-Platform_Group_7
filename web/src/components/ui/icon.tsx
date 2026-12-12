@@ -134,6 +134,13 @@ const iconPaths = {
       <polyline points="21 15 16 10 5 21" />
     </>
   ),
+  flashcard: (
+    <>
+      <rect x="3" y="7" width="14" height="12" rx="2" />
+      <path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2" />
+      <path d="M7 13h6" />
+    </>
+  ),
   "chevron-down": <path d="m6 9 6 6 6-6" />,
   "chevron-up": <path d="m18 15-6-6-6 6" />,
   "chevron-left": <path d="m15 18-6-6 6-6" />,

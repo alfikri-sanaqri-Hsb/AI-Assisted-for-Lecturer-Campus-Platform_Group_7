@@ -13,6 +13,8 @@ type LoginResponse = {
   email?: unknown;
   token?: unknown;
   role?: unknown;
+  fullName?: unknown;
+  profilePicture?: unknown;
 };
 
 const NO_ACCESS_MESSAGE = "Akun ini tidak memiliki akses ke dashboard Admin atau Mentor.";
@@ -51,7 +53,23 @@ export function createAuthService(deps: AuthDeps) {
       throw new ApiRequestError(INCOMPLETE_MESSAGE, 502);
     }
 
-    const session: Session = { token, role, id, email: sessionEmail };
+    const displayName =
+      typeof data.fullName === "string" && data.fullName.trim() !== ""
+        ? data.fullName.trim()
+        : undefined;
+    const avatarUrl =
+      typeof data.profilePicture === "string" && data.profilePicture.trim() !== ""
+        ? data.profilePicture.trim()
+        : undefined;
+
+    const session: Session = {
+      token,
+      role,
+      id,
+      email: sessionEmail,
+      ...(displayName ? { displayName } : {}),
+      ...(avatarUrl ? { avatarUrl } : {}),
+    };
     if (!deps.store.set(session)) throw new ApiRequestError(STORAGE_MESSAGE, 0);
     return session;
   }

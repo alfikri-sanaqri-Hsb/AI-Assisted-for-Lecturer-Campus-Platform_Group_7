@@ -103,6 +103,9 @@ function isVerifiedPanelRequest(path: string, verb: string): boolean {
     // Admin settings & audit logs
     (path === "/admin/settings" && (verb === "GET" || verb === "PUT")) ||
     (path === "/admin/audit-logs" && (verb === "GET" || verb === "POST")) ||
+    // Admin flashcards
+    (path === "/admin/flashcards" && (verb === "GET" || verb === "POST")) ||
+    (/^\/admin\/flashcards\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
     // Mentor panel
     (path === "/panel/mentor/summary" && verb === "GET") ||
     (path === "/panel/mentor/materials" && (verb === "GET" || verb === "POST")) ||
@@ -137,6 +140,8 @@ export function assertDocumentedBackendRequest(
   const path = url.pathname;
   const known =
     (path === "/auth/login" && verb === "POST") ||
+    (path === "/auth/password-reset/request" && verb === "POST") ||
+    (path === "/auth/password-reset/confirm" && verb === "POST") ||
     (path === "/users/dashboard" && verb === "GET") ||
     (path === "/users/profile" && verb === "PUT") ||
     (path === "/users/password" && verb === "PUT") ||
