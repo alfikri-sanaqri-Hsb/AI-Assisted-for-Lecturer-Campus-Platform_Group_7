@@ -30,10 +30,10 @@ function buildReview(rows, isPremium) {
 // Rincian per subtes (nilai tersimpan di tryout_attempt_subtests, skala 0-1000)
 function buildSubtests(subtestRows = []) {
   return subtestRows.map((s) => ({
-    subtest_id: s.subtest_id,
+    subtest_id: Number(s.subtest_id),
     name: s.name,
-    duration_minutes: Number(s.duration_minutes),
-    total_questions: Number(s.total_questions),
+    duration_minutes: Number(s.duration_minutes || 0),
+    total_questions: Number(s.total_questions || 0),
     correct_count: Number(s.correct_count || 0),
     score: Number(s.score || 0),
   }));
@@ -42,11 +42,11 @@ function buildSubtests(subtestRows = []) {
 function formatResult(result) {
   const { attempt, rows, subtestRows } = result;
   return {
-    attempt_id: attempt.id,
-    tryout_id: attempt.tryout_id,
+    attempt_id: Number(attempt.id),
+    tryout_id: Number(attempt.tryout_id),
     score: Number(attempt.score),
-    correct_count: attempt.correct_count,
-    total_questions: attempt.total_questions,
+    correct_count: Number(attempt.correct_count || 0),
+    total_questions: Number(attempt.total_questions || 0),
     submitted_at: attempt.submitted_at,
     free_answer_key_limit: FREE_KEY_LIMIT,
     is_premium: Boolean(attempt.is_premium),
@@ -57,8 +57,53 @@ function formatResult(result) {
 
 async function getTryouts(req, res, next) {
   try {
-    const data = await tryoutModel.getTryouts();
+    const data = await tryoutModel.getTryouts(req.user && req.user.id);
     return res.json({ success: true, message: 'Daftar tryout', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getMyTryouts(req, res, next) {
+  try {
+    const data = await tryoutModel.getMyTryouts(req.user.id);
+    return res.json({ success: true, message: 'Daftar tryout saya', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function registerTryout(req, res, next) {
+  try {
+    const tryoutId = Number(req.params.id);
+    if (!Number.isInteger(tryoutId) || tryoutId <= 0) {
+      return res.status(400).json({ success: false, message: 'ID tryout tidak valid' });
+    }
+    const data = await tryoutModel.registerTryout(req.user.id, tryoutId);
+    if (!data) {
+      return res.status(404).json({ success: false, message: 'Tryout tidak ditemukan' });
+    }
+    const status = data.already_registered ? 200 : 201;
+    const message = data.already_registered
+      ? 'Kamu sudah terdaftar di tryout ini'
+      : 'Berhasil mendaftar tryout';
+    return res.status(status).json({ success: true, message, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function unregisterTryout(req, res, next) {
+  try {
+    const tryoutId = Number(req.params.id);
+    if (!Number.isInteger(tryoutId) || tryoutId <= 0) {
+      return res.status(400).json({ success: false, message: 'ID tryout tidak valid' });
+    }
+    const removed = await tryoutModel.unregisterTryout(req.user.id, tryoutId);
+    if (!removed) {
+      return res.status(404).json({ success: false, message: 'Pendaftaran tryout tidak ditemukan' });
+    }
+    return res.json({ success: true, message: 'Pendaftaran tryout dibatalkan' });
   } catch (err) {
     next(err);
   }
@@ -70,7 +115,7 @@ async function getTryoutDetail(req, res, next) {
     if (!Number.isInteger(tryoutId) || tryoutId <= 0) {
       return res.status(400).json({ success: false, message: 'ID tryout tidak valid' });
     }
-    const data = await tryoutModel.getTryoutDetail(tryoutId);
+    const data = await tryoutModel.getTryoutDetail(tryoutId, req.user && req.user.id);
     if (!data) {
       return res.status(404).json({ success: false, message: 'Tryout tidak ditemukan' });
     }
@@ -140,4 +185,13 @@ async function getAttemptResult(req, res, next) {
   }
 }
 
-module.exports = { getTryouts, getTryoutDetail, getTryoutQuestions, submitTryout, getAttemptResult };
+module.exports = {
+  getTryouts,
+  getMyTryouts,
+  registerTryout,
+  unregisterTryout,
+  getTryoutDetail,
+  getTryoutQuestions,
+  submitTryout,
+  getAttemptResult,
+};

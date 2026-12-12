@@ -4,15 +4,109 @@ const { toWibDate } = require('../utils/streak');
 const { gradeAnswer } = require('../utils/grading');
 const { hitungSkor } = require('../utils/utbkScore');
 
-async function getTryouts() {
+async function getTryouts(userId) {
+  if (userId) {
+    const [rows] = await pool.query(
+      `SELECT t.id, t.title, t.description, t.duration_minutes,
+              (SELECT COUNT(*) FROM questions q WHERE q.tryout_id = t.id AND q.status = 'published') AS question_count,
+              (SELECT COUNT(*) FROM tryout_subtests s WHERE s.tryout_id = t.id) AS subtest_count,
+              (SELECT COUNT(*) FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ?) AS attempt_count,
+              r.registered_at
+         FROM tryouts t
+         LEFT JOIN tryout_registrations r ON r.tryout_id = t.id AND r.user_id = ?
+        WHERE t.is_published = 1
+        ORDER BY t.id`,
+      [userId, userId]
+    );
+    return rows.map((row) => ({
+      id: Number(row.id),
+      title: row.title,
+      description: row.description,
+      duration_minutes: Number(row.duration_minutes || 0),
+      question_count: Number(row.question_count || 0),
+      subtest_count: Number(row.subtest_count || 0),
+      attempt_count: Number(row.attempt_count || 0),
+      is_registered: Boolean(row.registered_at),
+      registered_at: row.registered_at || null,
+    }));
+  }
+
   const [rows] = await pool.query(
     'SELECT id, title, description, duration_minutes FROM tryouts WHERE is_published = 1 ORDER BY id'
   );
-  return rows;
+  return rows.map((row) => ({
+    id: Number(row.id),
+    title: row.title,
+    description: row.description,
+    duration_minutes: Number(row.duration_minutes || 0),
+  }));
+}
+
+// Daftar tryout yang sudah didaftarkan siswa ("Tryout Saya")
+async function getMyTryouts(userId) {
+  const [rows] = await pool.query(
+    `SELECT t.id, t.title, t.description, t.duration_minutes, r.registered_at,
+            (SELECT COUNT(*) FROM questions q WHERE q.tryout_id = t.id AND q.status = 'published') AS question_count,
+            (SELECT COUNT(*) FROM tryout_subtests s WHERE s.tryout_id = t.id) AS subtest_count,
+            (SELECT COUNT(*) FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ?) AS attempt_count,
+            (SELECT a.score FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ? ORDER BY a.submitted_at DESC LIMIT 1) AS last_score
+       FROM tryout_registrations r
+       JOIN tryouts t ON t.id = r.tryout_id
+      WHERE r.user_id = ? AND t.is_published = 1
+      ORDER BY r.registered_at DESC, t.id DESC`,
+    [userId, userId, userId]
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    title: row.title,
+    description: row.description,
+    duration_minutes: Number(row.duration_minutes || 0),
+    question_count: Number(row.question_count || 0),
+    subtest_count: Number(row.subtest_count || 0),
+    attempt_count: Number(row.attempt_count || 0),
+    last_score: row.last_score === null || row.last_score === undefined ? null : Number(row.last_score),
+    is_registered: true,
+    registered_at: row.registered_at,
+  }));
+}
+
+async function registerTryout(userId, tryoutId) {
+  const [[tryout]] = await pool.query(
+    'SELECT id, title, description, duration_minutes FROM tryouts WHERE id = ? AND is_published = 1',
+    [tryoutId]
+  );
+  if (!tryout) return null;
+
+  const [res] = await pool.query(
+    'INSERT IGNORE INTO tryout_registrations (user_id, tryout_id) VALUES (?, ?)',
+    [userId, tryoutId]
+  );
+  const [[reg]] = await pool.query(
+    'SELECT registered_at FROM tryout_registrations WHERE user_id = ? AND tryout_id = ?',
+    [userId, tryoutId]
+  );
+
+  return {
+    already_registered: res.affectedRows === 0,
+    tryout_id: Number(tryout.id),
+    title: tryout.title,
+    description: tryout.description,
+    duration_minutes: Number(tryout.duration_minutes || 0),
+    is_registered: true,
+    registered_at: reg ? reg.registered_at : new Date(),
+  };
+}
+
+async function unregisterTryout(userId, tryoutId) {
+  const [res] = await pool.query(
+    'DELETE FROM tryout_registrations WHERE user_id = ? AND tryout_id = ?',
+    [userId, tryoutId]
+  );
+  return res.affectedRows > 0;
 }
 
 // Detail 1 tryout untuk siswa (termasuk daftar subtes dan jumlah soal terbit)
-async function getTryoutDetail(id) {
+async function getTryoutDetail(id, userId) {
   const [[tryout]] = await pool.query(
     'SELECT id, title, description, duration_minutes, is_published, created_at FROM tryouts WHERE id = ? AND is_published = 1',
     [id]
@@ -32,17 +126,37 @@ async function getTryoutDetail(id) {
     [id]
   );
 
+  let reg = null;
+  if (userId) {
+    const [regRows] = await pool.query(
+      'SELECT registered_at FROM tryout_registrations WHERE user_id = ? AND tryout_id = ?',
+      [userId, id]
+    );
+    reg = regRows[0] || null;
+  }
+
   // Ada subtes -> tiap subtes punya timer sendiri; total waktu hanya keterangan (jumlah durasi subtes).
   // Tanpa subtes -> satu timer total (tryouts.duration_minutes), cara lama.
   const perSubtest = subtests.length > 0;
   return {
     ...tryout,
-    question_count: Number(total_questions),
+    id: Number(tryout.id),
+    duration_minutes: Number(tryout.duration_minutes || 0),
+    is_published: Number(tryout.is_published || 0),
+    is_registered: Boolean(reg),
+    registered_at: reg ? reg.registered_at : null,
+    question_count: Number(total_questions || 0),
     timer_mode: perSubtest ? 'per_subtest' : 'total',
     total_duration_minutes: perSubtest
       ? subtests.reduce((sum, s) => sum + Number(s.duration_minutes || 0), 0)
       : Number(tryout.duration_minutes || 0),
-    subtests: subtests.map((s) => ({ ...s, question_count: Number(s.question_count) })),
+    subtests: subtests.map((s) => ({
+      id: Number(s.id),
+      name: s.name,
+      duration_minutes: Number(s.duration_minutes || 0),
+      sort_order: Number(s.sort_order || 0),
+      question_count: Number(s.question_count || 0),
+    })),
   };
 }
 
@@ -60,7 +174,12 @@ async function getQuestionsForTryout(tryoutId, subtestId) {
      ORDER BY COALESCE(s.sort_order, 0), s.id, q.sort_order, q.id`,
     params
   );
-  return rows;
+  return rows.map((r) => ({
+    ...r,
+    id: Number(r.id),
+    subtest_id: r.subtest_id === null || r.subtest_id === undefined ? null : Number(r.subtest_id),
+    sort_order: Number(r.sort_order || 0),
+  }));
 }
 
 // Hitung nilai di database dalam satu transaksi
@@ -157,4 +276,13 @@ async function getAttemptResult(userId, attemptId) {
   return { attempt, rows, subtestRows };
 }
 
-module.exports = { getTryouts, getTryoutDetail, getQuestionsForTryout, submitAttempt, getAttemptResult };
+module.exports = {
+  getTryouts,
+  getMyTryouts,
+  registerTryout,
+  unregisterTryout,
+  getTryoutDetail,
+  getQuestionsForTryout,
+  submitAttempt,
+  getAttemptResult,
+};

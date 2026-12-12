@@ -27,6 +27,9 @@ const handle = async (sql, params = []) => {
   if (/SELECT COUNT\(\*\) AS total_questions FROM questions WHERE tryout_id/.test(s)) {
     return [[{ total_questions: countQ((r) => r.tryout_id === params[0] && r.status === 'published') }]];
   }
+  if (/FROM tryout_registrations WHERE user_id = \? AND tryout_id = \?/.test(s)) {
+    return [[]];
+  }
   if (/FROM questions q LEFT JOIN tryout_subtests s/.test(s) && /WHERE q\.tryout_id = \?/.test(s)) {
     let rows = db.questions.filter((r) => r.tryout_id === params[0] && r.status === 'published');
     if (/AND q\.subtest_id = \?/.test(s)) rows = rows.filter((r) => r.subtest_id === params[1]);

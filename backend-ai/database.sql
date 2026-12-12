@@ -284,6 +284,18 @@ CREATE TABLE IF NOT EXISTS tryout_attempt_subtests (
   CONSTRAINT fk_tas_subtest FOREIGN KEY (subtest_id) REFERENCES tryout_subtests(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 12b2. tryout_registrations: pendaftaran tryout oleh siswa ("Tryout Saya")
+CREATE TABLE IF NOT EXISTS tryout_registrations (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  user_id       INT       NOT NULL,
+  tryout_id     INT       NOT NULL,
+  registered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_tryout_reg (user_id, tryout_id),
+  INDEX idx_tr_tryout (tryout_id),
+  CONSTRAINT fk_tr_user   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_tr_tryout FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 12c. flashcards: kartu belajar (migrasi 011)
 CREATE TABLE IF NOT EXISTS flashcards (
   id           INT AUTO_INCREMENT PRIMARY KEY,
