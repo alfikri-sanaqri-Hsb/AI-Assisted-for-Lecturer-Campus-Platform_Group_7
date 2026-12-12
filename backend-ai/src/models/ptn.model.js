@@ -51,6 +51,25 @@ const getProgramById = async (id) => {
   return rows[0];
 };
 
+const listUniversities = async (cari = '') => {
+  const words = cari.split(/\s+/).filter(Boolean);
+  const where = [];
+  const params = [];
+  for (const word of words) {
+    where.push("university LIKE ? ESCAPE '|'");
+    params.push(`%${escapeLike(word)}%`);
+  }
+  const sql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const [rows] = await pool.query(
+    `SELECT university, COUNT(*) AS total_programs
+       FROM ptn_programs ${sql}
+      GROUP BY university
+      ORDER BY university ASC`,
+    params
+  );
+  return rows.map((r) => ({ university: r.university, total_programs: Number(r.total_programs) }));
+};
+
 const listTargets = async (userId) => {
   const [rows] = await pool.query(
     `SELECT t.id, t.program_id, p.university, p.program_name, p.degree, p.year, p.score_min, p.score_avg, p.score_max, p.source, p.source_type
@@ -75,4 +94,4 @@ const removeTarget = async (userId, programId) => {
   return result.affectedRows > 0;
 };
 
-module.exports = { listPrograms, getProgramById, listTargets, countTargets, addTarget, removeTarget };
+module.exports = { listPrograms, listUniversities, getProgramById, listTargets, countTargets, addTarget, removeTarget };

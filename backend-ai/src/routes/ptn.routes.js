@@ -8,7 +8,8 @@ const router = express.Router();
 // Semua endpoint butuh login
 router.use(authMiddleware);
 
-// Daftar prodi boleh dibaca siswa maupun admin
+// Daftar prodi & universitas boleh dibaca siswa maupun admin
+router.get('/universities', ptn.listUniversities);
 router.get('/programs', ptn.listPrograms);
 router.get('/programs/:id', ptn.getProgram);
 
