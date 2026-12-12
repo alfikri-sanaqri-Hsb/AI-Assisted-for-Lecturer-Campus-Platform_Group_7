@@ -4,7 +4,7 @@
 
 module.exports = [
   {
-    name: 'Literasi dalam Bahasa Inggris',
+    name: 'Literasi Bahasa Inggris',
     duration_minutes: 20,
     questions: [
       ['Regular exercise improves both physical and mental health. It strengthens the heart, reduces stress, and improves sleep. What is the main idea of the passage?', 'Exercise is expensive.', 'Regular exercise benefits physical and mental health.', 'Sleep is unnecessary.', 'Hearts are weak organs.', 'Stress is good for people.', 'B'],

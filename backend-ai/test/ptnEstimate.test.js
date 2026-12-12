@@ -132,7 +132,7 @@ test('service: jalan normal, hasil gabungan kode + AI, tersimpan, audit success'
   assert.ok(r.estimate.programs[0].explanation.length > 10);
   assert.equal(d.saved.length, 1);
   assert.equal(d.logs[0].status, 'success');
-  assert.equal(r.quota.daily_limit, 3);
+  assert.equal(r.quota.unlimited, true);
   assert.match(r.disclaimer, /ESTIMASI/);
 });
 test('service: skor manual dipakai, tanpa membaca tryout', async () => {
@@ -145,15 +145,52 @@ test('service: tanpa target = 422, tanpa tryout = 422', async () => {
   assert.equal(await status(service.generate(1, {}, deps({ ptnModel: { listTargets: async () => [] } }))), 422);
   assert.equal(await status(service.generate(1, {}, deps({ progressModel: { getTryoutHistory: async () => [] } }))), 422);
 });
-test('service: kuota habis = 429 dan AI tidak dipanggil', async () => {
+test('service: batas harian nonaktif secara default (tidak 429)', async () => {
   let called = 0;
-  const d = deps({ aiModel: { countUsageToday: async () => 3, addAuditLog: async () => {} }, ai: async () => { called++; } });
+  const d = deps({
+    aiModel: { countUsageToday: async () => 99, addAuditLog: async () => {} },
+    ai: async (snap) => { called++; return { text: JSON.stringify(prompt.mock(snap)), provider: 'mock', model: 'mock-1' }; },
+  });
+  const r = await service.generate(1, {}, d);
+  assert.equal(r.quota.unlimited, true);
+  assert.equal(called, 1);
+});
+test('service: bila enforceDailyLimit diaktifkan -> kuota habis = 429 dan premium = 10', async () => {
+  let called = 0;
+  const d = deps({ enforceDailyLimit: true, aiModel: { countUsageToday: async () => 3, addAuditLog: async () => {} }, ai: async () => { called++; } });
   assert.equal(await status(service.generate(1, {}, d)), 429);
   assert.equal(called, 0);
+  const prem = deps({ enforceDailyLimit: true, findUserById: async () => ({ is_premium: 1 }) });
+  assert.equal((await service.generate(1, {}, prem)).quota.daily_limit, 10);
 });
-test('service: premium mendapat batas 10', async () => {
-  const d = deps({ findUserById: async () => ({ is_premium: 1 }) });
-  assert.equal((await service.generate(1, {}, d)).quota.daily_limit, 10);
+test('service: prediksi per attempt memakai skor attempt & di-cache di DB tanpa panggil AI ulang', async () => {
+  let aiCalls = 0;
+  let storedRow = null;
+  const d = deps({
+    getAttempt: async () => ({ id: 42, user_id: 1, tryout_id: 6, score: '675.50', target_program_id: 1 }),
+    ptnModel: {
+      getProgramById: async () => targets[0],
+      listTargets: async () => [targets[0]],
+    },
+    estimateModel: {
+      getEstimateByAttempt: async () => storedRow,
+      saveEstimate: async (x) => {
+        storedRow = { id: 99, attempt_id: x.attemptId, output_json: JSON.stringify(x.output), provider: x.provider, model: x.model, created_at: '2026-12-13' };
+        return 99;
+      },
+    },
+    ai: async (snap) => { aiCalls++; return { text: JSON.stringify(prompt.mock(snap)), provider: 'mock', model: 'mock-1' }; },
+  });
+
+  const first = await service.generate(1, { attemptId: 42 }, d);
+  assert.equal(first.cached, false);
+  assert.equal(first.estimate.basis.your_score, 675.5);
+  assert.equal(aiCalls, 1);
+
+  const second = await service.generate(1, { attemptId: 42 }, d);
+  assert.equal(second.cached, true);
+  assert.equal(second.estimate.basis.your_score, 675.5);
+  assert.equal(aiCalls, 1); // TIDAK memanggil AI lagi!
 });
 test('service: AI mengubah kategori -> dicoba ulang sekali, lalu 502 dan audit invalid_output', async () => {
   let calls = 0;

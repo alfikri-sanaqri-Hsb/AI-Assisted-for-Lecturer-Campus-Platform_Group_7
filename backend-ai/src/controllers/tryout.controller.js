@@ -1,5 +1,7 @@
 const tryoutModel = require('../models/tryout.model');
+const ptnEstimateService = require('../services/ptnEstimate.service');
 const { parseShortAnswers } = require('../utils/grading');
+const { resolveSubtestMeta } = require('../utils/utbkSubtests');
 
 const FREE_KEY_LIMIT = Number(process.env.FREE_ANSWER_KEY_LIMIT) || 3;
 
@@ -10,9 +12,15 @@ function buildReview(rows, isPremium) {
     const isShort = r.question_type === 'short_answer';
     const options = isShort ? null : { A: r.option_a, B: r.option_b, C: r.option_c, D: r.option_d };
     if (options && r.option_e) options.E = r.option_e;
+    const meta = resolveSubtestMeta({
+      subtestId: r.subtest_id,
+      subtestName: r.subtest_name,
+      subject: r.subject,
+    });
     return {
-      question_id: r.id,
-      subtest_id: r.subtest_id === undefined ? null : r.subtest_id,
+      question_id: Number(r.id),
+      subtest_id: meta.subtest_id,
+      subtest_name: meta.subtest_name,
       question_type: r.question_type || 'multiple_choice',
       question_text: r.question_text,
       image_url: r.image_url || null,
@@ -28,30 +36,83 @@ function buildReview(rows, isPremium) {
 }
 
 // Rincian per subtes (nilai tersimpan di tryout_attempt_subtests, skala 0-1000)
-function buildSubtests(subtestRows = []) {
-  return subtestRows.map((s) => ({
-    subtest_id: Number(s.subtest_id),
-    name: s.name,
-    duration_minutes: Number(s.duration_minutes || 0),
-    total_questions: Number(s.total_questions || 0),
-    correct_count: Number(s.correct_count || 0),
-    score: Number(s.score || 0),
-  }));
+function buildSubtests(subtestRows = [], reviewRows = []) {
+  if (subtestRows.length > 0) {
+    return subtestRows.map((s) => {
+      const meta = resolveSubtestMeta({ subtestId: s.subtest_id, subtestName: s.name });
+      const total = Number(s.total_questions || 0);
+      const correct = Number(s.correct_count || 0);
+      return {
+        subtest_id: meta.subtest_id,
+        name: meta.subtest_name || s.name,
+        subtest_name: meta.subtest_name || s.name,
+        duration_minutes: Number(s.duration_minutes || 0),
+        total_questions: total,
+        correct_count: correct,
+        wrong_count: Math.max(0, total - correct),
+        score: Number(s.score || 0),
+      };
+    });
+  }
+
+  // Fallback untuk attempt lama yang belum punya baris di tryout_attempt_subtests
+  const byKey = new Map();
+  for (const r of reviewRows) {
+    const meta = resolveSubtestMeta({
+      subtestId: r.subtest_id,
+      subtestName: r.subtest_name,
+      subject: r.subject,
+    });
+    if (meta.subtest_id === null && !meta.subtest_name) continue;
+    const key = `${meta.subtest_id ?? ''}|${meta.subtest_name ?? ''}`;
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        subtest_id: meta.subtest_id,
+        name: meta.subtest_name || 'Subtes',
+        subtest_name: meta.subtest_name || 'Subtes',
+        duration_minutes: 0,
+        total_questions: 0,
+        correct_count: 0,
+      });
+    }
+    const item = byKey.get(key);
+    item.total_questions += 1;
+    if (r.is_correct) item.correct_count += 1;
+  }
+  return Array.from(byKey.values())
+    .sort((a, b) => (a.subtest_id || 999) - (b.subtest_id || 999))
+    .map((item) => ({
+      ...item,
+      wrong_count: Math.max(0, item.total_questions - item.correct_count),
+      score: item.total_questions > 0
+        ? Math.round((item.correct_count / item.total_questions) * 100000) / 100
+        : 0,
+    }));
 }
 
-function formatResult(result) {
+function formatResult(result, ptnEstimate = null) {
   const { attempt, rows, subtestRows } = result;
+  const targetProgram = attempt.target_program_id
+    ? {
+        program_id: Number(attempt.target_program_id),
+        university: attempt.target_university || null,
+        program_name: attempt.target_program_name || null,
+      }
+    : null;
   return {
     attempt_id: Number(attempt.id),
     tryout_id: Number(attempt.tryout_id),
+    target_program_id: attempt.target_program_id ? Number(attempt.target_program_id) : null,
+    target_program: targetProgram,
     score: Number(attempt.score),
     correct_count: Number(attempt.correct_count || 0),
     total_questions: Number(attempt.total_questions || 0),
     submitted_at: attempt.submitted_at,
     free_answer_key_limit: FREE_KEY_LIMIT,
     is_premium: Boolean(attempt.is_premium),
-    subtests: buildSubtests(subtestRows),
+    subtests: buildSubtests(subtestRows, rows),
     review: buildReview(rows, attempt.is_premium),
+    ptn_estimate: ptnEstimate,
   };
 }
 
@@ -79,7 +140,16 @@ async function registerTryout(req, res, next) {
     if (!Number.isInteger(tryoutId) || tryoutId <= 0) {
       return res.status(400).json({ success: false, message: 'ID tryout tidak valid' });
     }
-    const data = await tryoutModel.registerTryout(req.user.id, tryoutId);
+    const rawTarget = req.body && (req.body.target_program_id ?? req.body.program_id);
+    let targetProgramId = null;
+    if (rawTarget !== undefined && rawTarget !== null && rawTarget !== '') {
+      const tid = Number(rawTarget);
+      if (!Number.isInteger(tid) || tid <= 0) {
+        return res.status(400).json({ success: false, message: 'target_program_id tidak valid' });
+      }
+      targetProgramId = tid;
+    }
+    const data = await tryoutModel.registerTryout(req.user.id, tryoutId, targetProgramId);
     if (!data) {
       return res.status(404).json({ success: false, message: 'Tryout tidak ditemukan' });
     }
@@ -160,10 +230,28 @@ async function submitTryout(req, res, next) {
       return res.status(400).json({ success: false, message: 'answers wajib berupa array' });
     }
 
-    const { attemptId } = await tryoutModel.submitAttempt(req.user.id, tryoutId, answers);
+    const rawTarget = req.body && (req.body.target_program_id ?? req.body.program_id);
+    let targetProgramId = null;
+    if (rawTarget !== undefined && rawTarget !== null && rawTarget !== '') {
+      const tid = Number(rawTarget);
+      if (!Number.isInteger(tid) || tid <= 0) {
+        return res.status(400).json({ success: false, message: 'target_program_id tidak valid' });
+      }
+      targetProgramId = tid;
+    }
+
+    const { attemptId } = await tryoutModel.submitAttempt(req.user.id, tryoutId, answers, targetProgramId);
     const result = await tryoutModel.getAttemptResult(req.user.id, attemptId);
 
-    return res.status(201).json({ success: true, message: 'Tryout selesai', data: formatResult(result) });
+    // Hitung & simpan prediksi PTN untuk attempt ini sekali saja (non-blocking bila siswa belum pilih target / AI gangguan)
+    let ptnEstimate = null;
+    try {
+      ptnEstimate = await ptnEstimateService.generate(req.user.id, { attemptId });
+    } catch {
+      ptnEstimate = null;
+    }
+
+    return res.status(201).json({ success: true, message: 'Tryout selesai', data: formatResult(result, ptnEstimate) });
   } catch (err) {
     next(err);
   }
@@ -179,7 +267,14 @@ async function getAttemptResult(req, res, next) {
     if (!result) {
       return res.status(404).json({ success: false, message: 'Hasil tidak ditemukan' });
     }
-    return res.json({ success: true, message: 'Hasil tryout', data: formatResult(result) });
+    // HANYA baca cache dari database, JANGAN pernah memanggil ulang AI saat buka detail/riwayat
+    let ptnEstimate = null;
+    try {
+      ptnEstimate = await ptnEstimateService.getForAttempt(req.user.id, attemptId);
+    } catch {
+      ptnEstimate = null;
+    }
+    return res.json({ success: true, message: 'Hasil tryout', data: formatResult(result, ptnEstimate) });
   } catch (err) {
     next(err);
   }

@@ -30,7 +30,7 @@ module.exports = [
     ],
   },
   {
-    name: 'Literasi dalam Bahasa Indonesia',
+    name: 'Literasi Bahasa Indonesia',
     duration_minutes: 42.5,
     questions: [
       ['Membaca buku memperluas wawasan. Selain itu, membaca melatih konsentrasi. Oleh karena itu, membaca perlu dibiasakan sejak dini. Gagasan utama paragraf tersebut adalah...', 'Membaca tidak penting', 'Membaca perlu dibiasakan sejak dini karena bermanfaat', 'Buku itu mahal', 'Konsentrasi itu sulit', 'Wawasan hanya didapat dari sekolah', 'B'],

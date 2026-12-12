@@ -255,17 +255,19 @@ ALTER TABLE questions ADD CONSTRAINT fk_question_subtest FOREIGN KEY (subtest_id
 
 -- 12. tryout_attempts: setiap kali siswa selesai mengerjakan satu tryout
 CREATE TABLE IF NOT EXISTS tryout_attempts (
-  id              INT AUTO_INCREMENT PRIMARY KEY,
-  user_id         INT          NOT NULL,
-  tryout_id       INT          NOT NULL,
-  correct_count   INT          NOT NULL DEFAULT 0,
-  total_questions INT          NOT NULL DEFAULT 0,
-  score           DECIMAL(6,2) NOT NULL DEFAULT 0.00,
-  submitted_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  user_id           INT          NOT NULL,
+  tryout_id         INT          NOT NULL,
+  target_program_id INT          NULL,
+  correct_count     INT          NOT NULL DEFAULT 0,
+  total_questions   INT          NOT NULL DEFAULT 0,
+  score             DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  submitted_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-  INDEX idx_user_id   (user_id),
-  INDEX idx_tryout_id (tryout_id),
-  INDEX idx_submitted (submitted_at),
+  INDEX idx_user_id        (user_id),
+  INDEX idx_tryout_id      (tryout_id),
+  INDEX idx_target_program (target_program_id),
+  INDEX idx_submitted      (submitted_at),
   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
   FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -286,10 +288,11 @@ CREATE TABLE IF NOT EXISTS tryout_attempt_subtests (
 
 -- 12b2. tryout_registrations: pendaftaran tryout oleh siswa ("Tryout Saya")
 CREATE TABLE IF NOT EXISTS tryout_registrations (
-  id            INT AUTO_INCREMENT PRIMARY KEY,
-  user_id       INT       NOT NULL,
-  tryout_id     INT       NOT NULL,
-  registered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  user_id           INT       NOT NULL,
+  tryout_id         INT       NOT NULL,
+  target_program_id INT       NULL,
+  registered_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_user_tryout_reg (user_id, tryout_id),
   INDEX idx_tr_tryout (tryout_id),
   CONSTRAINT fk_tr_user   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
@@ -498,17 +501,20 @@ CREATE TABLE IF NOT EXISTS user_targets (
   CONSTRAINT fk_target_program FOREIGN KEY (program_id) REFERENCES ptn_programs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 24. ptn_estimates: hasil estimasi peluang lolos PTN dari AI
+-- 24. ptn_estimates: hasil estimasi peluang lolos PTN dari AI (cached per attempt_id)
 CREATE TABLE IF NOT EXISTS ptn_estimates (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   user_id     INT         NOT NULL,
+  attempt_id  INT         NULL,
   output_json JSON        NOT NULL,
   provider    VARCHAR(30) NOT NULL,
   model       VARCHAR(80) NOT NULL,
   created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
+  UNIQUE KEY uq_estimate_attempt (attempt_id),
   INDEX idx_estimate_user (user_id, id),
-  CONSTRAINT fk_estimate_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  CONSTRAINT fk_estimate_user    FOREIGN KEY (user_id)    REFERENCES users(id)           ON DELETE CASCADE,
+  CONSTRAINT fk_estimate_attempt FOREIGN KEY (attempt_id) REFERENCES tryout_attempts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
