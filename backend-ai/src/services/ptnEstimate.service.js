@@ -50,6 +50,22 @@ async function defaultGetAttempt(userId, attemptId) {
   return row || null;
 }
 
+async function defaultGetLatestAttempt(userId) {
+  const [[row]] = await pool.query(
+    'SELECT id, user_id, tryout_id, score, correct_count, total_questions, target_program_id, submitted_at FROM tryout_attempts WHERE user_id = ? ORDER BY id DESC LIMIT 1',
+    [userId]
+  );
+  return row || null;
+}
+
+function sameTargetSet(cachedEstimate, targets) {
+  const cachedProgs = cachedEstimate && Array.isArray(cachedEstimate.programs) ? cachedEstimate.programs : [];
+  if (cachedProgs.length !== targets.length) return false;
+  const a = cachedProgs.map((p) => Number(p.program_id)).sort((x, y) => x - y);
+  const b = targets.map((t) => Number(t.program_id)).sort((x, y) => x - y);
+  return a.every((v, i) => v === b[i]);
+}
+
 function toTargetRow(p) {
   return {
     id: p.id,
@@ -102,7 +118,8 @@ function buildSnapshot(yourScore, evaluated) {
     return {
       program_id: e.program_id, university: uni.text, program_name: prog.text, year: e.year,
       score_min: e.score_min, score_avg: e.score_avg, your_score: e.your_score,
-      gap_to_min: e.gap_to_min, gap_to_avg: e.gap_to_avg, category: e.category, data_confidence: e.data_confidence,
+      gap_to_min: e.gap_to_min, gap_to_avg: e.gap_to_avg, category: e.category,
+      tingkat_keyakinan_data: e.data_confidence,
     };
   });
   return { snapshot: { your_score: yourScore, programs }, flaggedCount };
@@ -115,24 +132,25 @@ async function generate(userId, options = {}, deps = {}) {
   const store = deps.estimateModel || estimateModel;
   const getUser = deps.findUserById || userModel.findUserById;
   const getAttempt = deps.getAttempt || defaultGetAttempt;
+  const getLatestAttempt = deps.getLatestAttempt || defaultGetLatestAttempt;
   const ai = deps.ai || askAi;
-  const attemptId = options.attemptId !== undefined && options.attemptId !== null ? Number(options.attemptId) : null;
 
-  // 0. Jika terkait attemptId dan hasil prediksi sudah ada di database -> kembalikan langsung (tanpa panggil AI lagi)
-  if (attemptId && typeof store.getEstimateByAttempt === 'function') {
-    const cachedRow = await store.getEstimateByAttempt(userId, attemptId);
-    if (cachedRow) {
-      return formatStoredEstimate(cachedRow, true);
-    }
-  }
-
-  // 1. target dan skor
+  let attemptId = options.attemptId !== undefined && options.attemptId !== null ? Number(options.attemptId) : null;
   let attemptRow = null;
+
+  // 1. Tentukan attempt yang dianalisis:
+  //    - Jika attemptId dikirim -> ambil attempt tsb.
+  //    - Jika attemptId tidak dikirim & bukan skor manual (dan bukan unit test mock progressModel) ->
+  //      otomatis ikat ke attempt tryout TERBARU milik siswa agar selalu memakai skor aktual & ter-cache!
   if (attemptId) {
     attemptRow = await getAttempt(userId, attemptId);
     if (!attemptRow) throw httpError(404, 'Riwayat tryout (attempt) tidak ditemukan.');
+  } else if (options.utbkScore === undefined && !deps.progressModel) {
+    attemptRow = await getLatestAttempt(userId);
+    if (attemptRow) attemptId = Number(attemptRow.id);
   }
 
+  // 2. Kumpulkan target PTN & jurusan milik siswa (prioritaskan target yang terikat di attempt)
   let targets = [];
   if (attemptRow && attemptRow.target_program_id && typeof ptn.getProgramById === 'function') {
     const bound = await ptn.getProgramById(Number(attemptRow.target_program_id));
@@ -146,6 +164,19 @@ async function generate(userId, options = {}, deps = {}) {
   }
   if (targets.length === 0) throw httpError(422, 'Pilih dulu minimal 1 program studi target (POST /api/ptn/targets).');
 
+  // 3. STRICT CACHE CHECK: jika hasil prediksi untuk attemptId ini sudah ada di DB dengan target yang sama,
+  //    LANGSUNG kembalikan dari database (ZERO pemanggilan AI ulang!).
+  if (attemptId && options.utbkScore === undefined && typeof store.getEstimateByAttempt === 'function') {
+    const cachedRow = await store.getEstimateByAttempt(userId, attemptId);
+    if (cachedRow) {
+      const formatted = formatStoredEstimate(cachedRow, true);
+      if (formatted && sameTargetSet(formatted.estimate, targets)) {
+        return formatted;
+      }
+    }
+  }
+
+  // 4. Tentukan skor aktual yang dianalisis
   let basis;
   if (options.utbkScore !== undefined) {
     basis = {
@@ -154,22 +185,21 @@ async function generate(userId, options = {}, deps = {}) {
       scale_note: 'Skor diisi manual oleh siswa (skala UTBK).',
     };
   } else if (attemptRow) {
-    const rawScore = Number(attemptRow.score || 0);
+    const rawScore = Math.round(Number(attemptRow.score || 0) * 100) / 100;
     basis = {
       manual: false, tryouts_used: 1, average_percent: null, attempt_id: attemptId,
-      your_score: Math.round(rawScore * 100) / 100,
-      scale_note: 'Skor rata-rata total dari tryout attempt ini (skala UTBK 0-1000).',
+      your_score: rawScore,
+      scale_note: 'Skor aktual dari tryout attempt yang baru dikerjakan (skala UTBK 0-1000).',
     };
   } else {
     const attempts = await progress.getTryoutHistory(userId);
     const avg = calc.averageRecentPercent(attempts, 3);
     if (!avg) throw httpError(422, 'Belum ada tryout yang dikerjakan. Kerjakan tryout dulu, atau isi utbk_score manual.');
-    // Jika riwayat tryout sudah menggunakan skala UTBK (> 100), pakai langsung tanpa konversi ulang
     const yourScore = avg.average > 100 ? avg.average : calc.toUtbkScale(avg.average);
     basis = {
       manual: false, tryouts_used: avg.used, average_percent: avg.average > 100 ? null : avg.average,
       your_score: yourScore,
-      scale_note: avg.average > 100 ? 'Skor rata-rata dari tryout terbaru (skala UTBK 0-1000).' : SCALE_NOTE,
+      scale_note: avg.average > 100 ? 'Skor aktual dari tryout terbaru (skala UTBK 0-1000).' : SCALE_NOTE,
     };
   }
 

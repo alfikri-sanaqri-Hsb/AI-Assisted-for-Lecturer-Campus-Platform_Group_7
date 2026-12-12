@@ -23,18 +23,22 @@ test('konversi 0-100 persen ke skala 400-800', () => {
   assert.equal(calc.toUtbkScale(150), 800); // dibatasi
   assert.equal(calc.toUtbkScale(-5), 400);
 });
-test('kategori: batas persis tiap kategori', () => {
-  // min 600, avg 650, MARGIN 30
-  assert.equal(calc.classify(650, 600, 650), 'aman');
-  assert.equal(calc.classify(649.99, 600, 650), 'peluang');
-  assert.equal(calc.classify(600, 600, 650), 'peluang');
-  assert.equal(calc.classify(599.99, 600, 650), 'menantang');
-  assert.equal(calc.classify(570, 600, 650), 'menantang');
-  assert.equal(calc.classify(569.99, 600, 650), 'jauh');
+test('kategori: batas persis tiap kategori (selisih terhadap score_avg)', () => {
+  // avg 650: > 660 -> Berpeluang Lulus Tinggi; 640..660 -> Berpeluang Lulus; 600.01..639.99 -> Kurang Aman; <= 600 -> Tidak Lulus / Kurang Aman
+  assert.equal(calc.classify(660.01, 600, 650), 'Berpeluang Lulus Tinggi');
+  assert.equal(calc.classify(660, 600, 650), 'Berpeluang Lulus');
+  assert.equal(calc.classify(650, 600, 650), 'Berpeluang Lulus');
+  assert.equal(calc.classify(640, 600, 650), 'Berpeluang Lulus');
+  assert.equal(calc.classify(639, 600, 650), 'Kurang Aman');
+  assert.equal(calc.classify(601, 600, 650), 'Kurang Aman');
+  assert.equal(calc.classify(600, 600, 650), 'Tidak Lulus / Kurang Aman');
+  assert.equal(calc.classify(550, 600, 650), 'Tidak Lulus / Kurang Aman');
 });
-test('data 1 laporan (min = avg): peluang tidak ada, langsung aman atau menantang', () => {
-  assert.equal(calc.classify(700, 700, 700), 'aman');
-  assert.equal(calc.classify(699, 700, 700), 'menantang');
+test('validasi menolak bocoran variabel teknis seperti data_confidence', () => {
+  const snap = mk(680);
+  const out = prompt.mock(snap);
+  out.programs[0].explanation = 'Skormu bagus namun data_confidence untuk program ini rendah sekali.';
+  assert.match(prompt.validate(out, snap), /variabel teknis/);
 });
 test('jumlah laporan dibaca dari source, keyakinan sesuai jumlah', () => {
   assert.equal(calc.parseReportCount('X @TakanashiKim, 6 laporan, skor dibagi 8'), 6);
@@ -127,8 +131,8 @@ test('service: jalan normal, hasil gabungan kode + AI, tersimpan, audit success'
   assert.equal(r.id, 7);
   assert.equal(r.estimate.basis.your_score, 680); // rata-rata 70% -> 400 + 70*4
   assert.equal(r.estimate.programs.length, 2);
-  assert.equal(r.estimate.programs[0].category, 'aman');       // 680 >= 650
-  assert.equal(r.estimate.programs[1].category, 'jauh');       // 680 < 720-30
+  assert.equal(r.estimate.programs[0].category, 'Berpeluang Lulus Tinggi'); // 680 > 650+10
+  assert.equal(r.estimate.programs[1].category, 'Tidak Lulus / Kurang Aman'); // 680 <= 740-50
   assert.ok(r.estimate.programs[0].explanation.length > 10);
   assert.equal(d.saved.length, 1);
   assert.equal(d.logs[0].status, 'success');

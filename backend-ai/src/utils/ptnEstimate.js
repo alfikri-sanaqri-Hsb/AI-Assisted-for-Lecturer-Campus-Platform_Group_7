@@ -10,9 +10,14 @@
 
 const SCALE_MIN = 400;
 const SCALE_MAX = 800;
-const MARGIN = 30; // selisih poin di bawah skor terendah yang masih dianggap "menantang"
+const MARGIN = 30; // konstanta lama (dipertahankan untuk kompatibilitas export)
 
-const CATEGORIES = ['aman', 'peluang', 'menantang', 'jauh'];
+const CATEGORIES = [
+  'Berpeluang Lulus Tinggi',
+  'Berpeluang Lulus',
+  'Kurang Aman',
+  'Tidak Lulus / Kurang Aman',
+];
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -23,16 +28,18 @@ function toUtbkScale(percent) {
 }
 
 /**
- * aman      : skor kamu >= rata-rata skor yang diterima
- * peluang   : di antara skor terendah dan rata-rata yang tercatat
- * menantang : di bawah skor terendah, tapi selisihnya <= MARGIN
- * jauh      : di bawah skor terendah lebih dari MARGIN
+ * Klasifikasi deterministik berdasarkan selisih skor siswa terhadap rata-rata skor target (scoreAvg):
+ * - Di atas rata-rata > 10 poin (diff > 10)                -> Berpeluang Lulus Tinggi
+ * - Berdekatan ±10 poin (-10 <= diff <= 10)                -> Berpeluang Lulus
+ * - Di bawah rata-rata 11..49 poin (-50 < diff < -10)      -> Kurang Aman
+ * - Di bawah rata-rata >= 50 poin (diff <= -50)            -> Tidak Lulus / Kurang Aman
  */
 function classify(userScore, scoreMin, scoreAvg) {
-  if (userScore >= scoreAvg) return 'aman';
-  if (userScore >= scoreMin) return 'peluang';
-  if (userScore >= scoreMin - MARGIN) return 'menantang';
-  return 'jauh';
+  const diff = round2(Number(userScore) - Number(scoreAvg));
+  if (diff > 10) return 'Berpeluang Lulus Tinggi';
+  if (diff >= -10) return 'Berpeluang Lulus';
+  if (diff > -50) return 'Kurang Aman';
+  return 'Tidak Lulus / Kurang Aman';
 }
 
 /** Jumlah laporan dibaca dari teks source, contoh "...3 laporan..." */
@@ -61,6 +68,7 @@ function evaluateTarget(userScore, target) {
   const min = Number(target.score_min);
   const avg = Number(target.score_avg);
   const reports = parseReportCount(target.source);
+  const category = classify(userScore, min, avg);
   return {
     program_id: target.program_id,
     university: target.university,
@@ -71,7 +79,8 @@ function evaluateTarget(userScore, target) {
     your_score: userScore,
     gap_to_min: round2(userScore - min),
     gap_to_avg: round2(userScore - avg),
-    category: classify(userScore, min, avg),
+    category,
+    status_label: category,
     data_confidence: dataConfidence(reports),
     report_count: reports,
   };

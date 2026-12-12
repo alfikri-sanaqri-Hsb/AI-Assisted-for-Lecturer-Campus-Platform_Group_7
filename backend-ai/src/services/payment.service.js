@@ -20,8 +20,32 @@ function fromGatewayOrderId(gatewayId) {
   return m ? Number(m[1]) : null;
 }
 
+const MIDTRANS_TIMEOUT_MS = 25000;
+
 async function callMidtrans(url, options) {
-  const res = await fetch(url, { ...options, headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: authHeader(), ...(options && options.headers) } });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MIDTRANS_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: authHeader(),
+        ...(options && options.headers),
+      },
+    });
+  } catch (e) {
+    const err = new Error(e.name === 'AbortError'
+      ? 'Penyedia pembayaran tidak merespons tepat waktu'
+      : 'Tidak dapat menghubungi penyedia pembayaran');
+    err.statusCode = 502;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   const json = await res.json().catch(() => null);
   if (!res.ok && !(json && json.status_code)) {
     const err = new Error('Penyedia pembayaran tidak merespons dengan benar');
@@ -38,10 +62,17 @@ async function createSnapTransaction({ order, customer }) {
     err.statusCode = 503;
     throw err;
   }
+  const amount = Math.round(Number(order.amount));
+  const customerDetails = {
+    first_name: String((customer && customer.name) || 'Siswa').trim().slice(0, 50) || 'Siswa',
+  };
+  if (customer && customer.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customer.email).trim())) {
+    customerDetails.email = String(customer.email).trim();
+  }
   const body = {
-    transaction_details: { order_id: toGatewayOrderId(order.id), gross_amount: order.amount },
-    item_details: [{ id: `premium-${order.duration_months}`, price: order.amount, quantity: 1, name: String(order.plan_name).slice(0, 50) }],
-    customer_details: { email: customer.email, first_name: String(customer.name || 'Siswa').slice(0, 50) },
+    transaction_details: { order_id: toGatewayOrderId(order.id), gross_amount: amount },
+    item_details: [{ id: `premium-${order.duration_months}`, price: amount, quantity: 1, name: String(order.plan_name).slice(0, 50) }],
+    customer_details: customerDetails,
   };
   const json = await callMidtrans(snapUrl(), { method: 'POST', body: JSON.stringify(body) });
   if (!json || !json.token || !json.redirect_url) {
@@ -60,6 +91,7 @@ async function getTransactionStatus(orderId) {
 // signature_key = SHA512(order_id + status_code + gross_amount + serverKey)
 function verifySignature(payload) {
   if (!payload || !serverKey() || typeof payload.signature_key !== 'string') return false;
+  if (payload.order_id === undefined || payload.status_code === undefined || payload.gross_amount === undefined) return false;
   const expected = crypto.createHash('sha512')
     .update(`${payload.order_id}${payload.status_code}${payload.gross_amount}${serverKey()}`)
     .digest('hex');
@@ -72,7 +104,11 @@ function verifySignature(payload) {
 function mapStatus(payload) {
   const t = payload && payload.transaction_status;
   if (t === 'settlement') return 'paid';
-  if (t === 'capture') return payload.fraud_status === 'accept' ? 'paid' : 'pending';
+  if (t === 'capture') {
+    if (payload.fraud_status === 'deny') return 'failed';
+    if (!payload.fraud_status || payload.fraud_status === 'accept') return 'paid';
+    return 'pending';
+  }
   if (['deny', 'cancel', 'expire', 'failure'].includes(t)) return 'failed';
   return 'pending';
 }

@@ -35,6 +35,18 @@ async function findByIdempotencyKey(userId, key) {
   return row || null;
 }
 
+async function findActivePendingOrder(userId, months, paymentMethod) {
+  const [[row]] = await pool.query(
+    `SELECT * FROM subscription_orders
+      WHERE user_id = ? AND duration_months = ? AND payment_method = ?
+        AND status = 'pending'
+        AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+      ORDER BY id DESC LIMIT 1`,
+    [userId, months, paymentMethod]
+  );
+  return row || null;
+}
+
 async function findOrderById(orderId, userId) {
   const [[row]] = await pool.query(
     'SELECT * FROM subscription_orders WHERE id = ? AND user_id = ?',
@@ -129,11 +141,11 @@ async function getStatus(userId) {
     [userId]
   );
   const [[lastOrder]] = await pool.query(
-    `SELECT id, plan_name, duration_months, amount, status, paid_at
+    `SELECT id, plan_name, duration_months, amount, payment_method, status, paid_at, payment_url, snap_token
      FROM subscription_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
     [userId]
   );
-  return { user, lastOrder: lastOrder || null };
+  return { user: user || { is_premium: 0, premium_until: null }, lastOrder: lastOrder || null };
 }
 
 module.exports = {
@@ -142,6 +154,7 @@ module.exports = {
   getPlan,
   buildRequestHash,
   findByIdempotencyKey,
+  findActivePendingOrder,
   findOrderById,
   createOrder,
   settleOrder,

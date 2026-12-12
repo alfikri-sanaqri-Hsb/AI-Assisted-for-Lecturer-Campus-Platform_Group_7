@@ -14,7 +14,7 @@ async function midtransNotification(req, res, next) {
     // Pesanan tidak dikenal (mis. tes dari dashboard Midtrans): jawab 200 agar Midtrans berhenti mengulang
     if (!order) return res.status(200).json({ success: true, message: 'Pesanan tidak dikenal, diabaikan' });
 
-    if (Number(p.gross_amount) !== order.amount) {
+    if (Math.round(Number(p.gross_amount)) !== Math.round(Number(order.amount))) {
       return res.status(400).json({ success: false, message: 'Jumlah pembayaran tidak sesuai pesanan' });
     }
     const outcome = payment.mapStatus(p);
