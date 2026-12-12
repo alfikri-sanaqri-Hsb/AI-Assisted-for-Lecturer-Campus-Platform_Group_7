@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS tryout_subtests (
   tryout_id        INT          NOT NULL,
   name             VARCHAR(100) NOT NULL,
   question_count   INT          NOT NULL DEFAULT 0,
-  duration_minutes INT          NOT NULL DEFAULT 0,
+  duration_minutes DECIMAL(6,1) NOT NULL DEFAULT 0,
   sort_order       INT          NOT NULL DEFAULT 0,
   created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -260,7 +260,7 @@ CREATE TABLE IF NOT EXISTS tryout_attempts (
   tryout_id       INT          NOT NULL,
   correct_count   INT          NOT NULL DEFAULT 0,
   total_questions INT          NOT NULL DEFAULT 0,
-  score           DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  score           DECIMAL(6,2) NOT NULL DEFAULT 0.00,
   submitted_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
   INDEX idx_user_id   (user_id),
@@ -268,6 +268,37 @@ CREATE TABLE IF NOT EXISTS tryout_attempts (
   INDEX idx_submitted (submitted_at),
   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
   FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12b. tryout_attempt_subtests: nilai per subtes (skala 0-1000), migrasi 012
+CREATE TABLE IF NOT EXISTS tryout_attempt_subtests (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  attempt_id       INT          NOT NULL,
+  subtest_id       INT          NOT NULL,
+  total_questions  INT          NOT NULL DEFAULT 0,
+  correct_count    INT          NOT NULL DEFAULT 0,
+  score            DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  UNIQUE KEY uq_attempt_subtest (attempt_id, subtest_id),
+  INDEX idx_tas_subtest (subtest_id),
+  CONSTRAINT fk_tas_attempt FOREIGN KEY (attempt_id) REFERENCES tryout_attempts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_tas_subtest FOREIGN KEY (subtest_id) REFERENCES tryout_subtests(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12c. flashcards: kartu belajar (migrasi 011)
+CREATE TABLE IF NOT EXISTS flashcards (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  subject      VARCHAR(100) NOT NULL,
+  front        TEXT         NOT NULL,
+  back         TEXT         NOT NULL,
+  sort_order   INT          NOT NULL DEFAULT 0,
+  is_published TINYINT(1)   NOT NULL DEFAULT 1,
+  status       ENUM('draft','published') NOT NULL DEFAULT 'published',
+  author_id    INT          NULL,
+  created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  INDEX idx_flashcard_subject (subject),
+  CONSTRAINT fk_flashcard_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 13. attempt_answers: jawaban siswa untuk tiap soal dalam satu attempt

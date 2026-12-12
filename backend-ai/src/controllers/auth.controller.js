@@ -94,11 +94,20 @@ const login = async (req, res, next) => {
     }
 
     const token = generateToken(user);
+    const profile = await userModel.getUserDashboardData(user.id).catch(() => null);
 
     res.status(200).json({
       success: true,
       message: 'Login berhasil',
-      data: { id: user.id, email: user.email, token, role: user.role || 'student' },
+      data: {
+        id: user.id,
+        email: user.email,
+        token,
+        role: user.role || 'student',
+        full_name: profile?.full_name || null,
+        phone_number: profile?.phone_number || null,
+        profile_picture: profile?.profile_picture || null,
+      },
     });
   } catch (error) {
     next(error);

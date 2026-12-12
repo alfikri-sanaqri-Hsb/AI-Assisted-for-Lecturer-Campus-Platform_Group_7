@@ -31,6 +31,7 @@ const paymentRoutes = require('./src/routes/payment.routes');
 const uploadRoutes = require('./src/routes/upload.routes');
 const proctorRoutes = require('./src/routes/proctor.routes');
 const notificationRoutes = require('./src/routes/notification.routes');
+const flashcardRoutes = require('./src/routes/flashcard.routes');
 
 // Mengimpor database agar koneksi dicek saat server start
 require('./src/config/database');
@@ -93,6 +94,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/panel/mentor', mentorPanelRoutes);
 app.use('/api/proctor', proctorRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/flashcards', flashcardRoutes);
 
 
 // 4. 404: jika tidak ada route yang cocok

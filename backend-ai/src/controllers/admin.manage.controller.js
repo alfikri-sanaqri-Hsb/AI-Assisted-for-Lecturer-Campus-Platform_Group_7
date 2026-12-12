@@ -50,7 +50,15 @@ const createMentor = handler(async (req, res) => {
 
 const updateMentor = handler(async (req, res) => {
   const id = v.id(req.params.id);
+  const existing = await mentorModel.getMentor(id);
+  if (!existing) throw notFound('Mentor');
   const d = parseMentorBody(req.body);
+  // Pertahankan user_id & field profil lama bila tidak dikirim eksplisit agar tidak memutus tautan akun
+  if (req.body.user_id === undefined) d.user_id = existing.user_id;
+  if (req.body.photo_url === undefined) d.photo_url = existing.photo_url;
+  if (req.body.university === undefined) d.university = existing.university;
+  if (req.body.major === undefined) d.major = existing.major;
+  if (req.body.group_url === undefined) d.group_url = existing.group_url;
   await checkAccount(d);
   if (!(await mentorModel.updateMentor(id, d))) throw notFound('Mentor');
   res.json({ success: true, message: 'Mentor diperbarui', data: { id } });

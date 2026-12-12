@@ -28,6 +28,7 @@ const MENTOR_FULL_SELECT = `
          m.availability_notes, m.created_at,
          u.email AS mentor_email,
          p.phone_number AS mentor_phone,
+         p.profile_picture,
          0 AS assigned_students_count,
          (SELECT COUNT(*) FROM materials mt WHERE mt.author_id = m.user_id) AS materials_count,
          (SELECT COUNT(*) FROM questions q WHERE q.author_id = m.user_id) AS questions_count,
@@ -105,7 +106,11 @@ async function updateMentorPhone(userId, phoneNumber) {
 }
 
 async function deleteMentor(id) {
+  const [[mentor]] = await pool.query('SELECT user_id FROM mentors WHERE id = ?', [id]);
   const [r] = await pool.query('DELETE FROM mentors WHERE id = ?', [id]);
+  if (mentor && mentor.user_id) {
+    await pool.query("DELETE FROM users WHERE id = ? AND role = 'mentor'", [mentor.user_id]);
+  }
   return r.affectedRows;
 }
 
@@ -552,7 +557,18 @@ const STUDENT_DETAIL_SELECT = `
 
 async function getStudentDetail(id) {
   const [rows] = await pool.query(`${STUDENT_DETAIL_SELECT} WHERE u.id = ? AND u.role = 'student'`, [id]);
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  const [attempts] = await pool.query(
+    `SELECT a.id, COALESCE(t.title, CONCAT('TryOut #', a.tryout_id)) AS tryout_title,
+            a.score, a.submitted_at AS created_at
+       FROM tryout_attempts a
+       LEFT JOIN tryouts t ON t.id = a.tryout_id
+      WHERE a.user_id = ?
+      ORDER BY a.submitted_at ASC, a.id ASC
+      LIMIT 20`,
+    [id]
+  );
+  return { ...rows[0], attempts };
 }
 
 async function findStudentByEmail(email) {

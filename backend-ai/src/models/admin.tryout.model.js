@@ -19,6 +19,13 @@ async function createTryout({ title, description, duration_minutes, is_published
 }
 
 async function updateTryout(id, { title, description, duration_minutes, is_published }) {
+  if (is_published === undefined) {
+    const [r] = await pool.query(
+      'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ? WHERE id = ?',
+      [title, description || null, duration_minutes || 0, id]
+    );
+    return r.affectedRows;
+  }
   const [r] = await pool.query(
     'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ?, is_published = ? WHERE id = ?',
     [title, description || null, duration_minutes || 0, is_published ? 1 : 0, id]

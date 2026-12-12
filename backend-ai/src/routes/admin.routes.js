@@ -6,6 +6,7 @@ const adminTryoutController = require('../controllers/admin.tryout.controller');
 const content = require('../controllers/admin.content.controller');
 const manage = require('../controllers/admin.manage.controller');
 const web = require('../controllers/admin.web.controller');
+const flashcard = require('../controllers/flashcard.controller');
 
 const router = express.Router();
 
@@ -111,5 +112,11 @@ router.get('/settings', web.getSettings);
 router.put('/settings', web.updateSettings);
 router.get('/audit-logs', web.listAuditLogs);
 router.post('/audit-logs', web.createAuditLog);
+
+// ---------- flashcard (CRUD admin) ----------
+router.get('/flashcards', flashcard.listAdminFlashcards);
+router.post('/flashcards', flashcard.createAdminFlashcard);
+router.put('/flashcards/:id', flashcard.updateAdminFlashcard);
+router.delete('/flashcards/:id', flashcard.deleteAdminFlashcard);
 
 module.exports = router;

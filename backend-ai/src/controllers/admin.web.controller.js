@@ -593,28 +593,18 @@ const setMaterialStatus = handler(async (req, res) => {
   if (currentLower === target) {
     return res.json({ success: true, message: 'Status materi tidak berubah', data: material });
   }
-  if (target === 'published' && (material.status === 'draft' || material.status === 'pending_review')) {
-    await contentModel.setMaterialStatus(id, material.status, { status: 'published', is_published: 1, review_note: null });
-    const updated = await contentModel.getMaterial(id);
-    await logAdminAction(req, `Ubah status materi menjadi ${target}`, 'MATERIAL', id, updated.title, reason);
-    return res.json({ success: true, message: `Status materi diubah menjadi ${target}`, data: updated });
+  if (target === 'rejected' && !reason) {
+    throw v.bad('reason wajib diisi saat menolak materi');
   }
-  let action;
-  if (target === 'draft') {
-    if (material.status === 'published') action = 'unpublish';
-    else if (material.status === 'pending_review') {
-      if (!reason) throw v.bad('reason wajib diisi saat mengembalikan materi ke draft');
-      action = 'reject';
-    } else {
-      throw v.bad(`Materi berstatus "${material.status}" tidak bisa kembali ke draft`, 409);
-    }
-  } else if (target === 'review') action = 'submit';
-  else if (target === 'approved') action = 'approve';
-  else if (target === 'rejected') {
-    if (!reason) throw v.bad('reason wajib diisi saat menolak materi');
-    action = 'reject';
-  } else if (target === 'published') action = 'publish';
-  const updated = await applyAction(id, action, reason);
+  const dbStatus = target === 'review' ? 'pending_review' : target === 'rejected' ? 'draft' : target;
+  const isPublished = dbStatus === 'published' ? 1 : 0;
+  const reviewNote = target === 'rejected' ? reason : target === 'published' ? null : material.review_note;
+  await contentModel.setMaterialStatus(id, material.status, {
+    status: dbStatus,
+    isPublished,
+    reviewNote,
+  });
+  const updated = await contentModel.getMaterial(id);
   await logAdminAction(req, `Ubah status materi menjadi ${target}`, 'MATERIAL', id, updated.title, reason);
   res.json({ success: true, message: `Status materi diubah menjadi ${target}`, data: updated });
 });
