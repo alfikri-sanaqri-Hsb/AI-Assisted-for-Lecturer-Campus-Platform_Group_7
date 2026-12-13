@@ -108,9 +108,9 @@ async function seed(pool, log = console.log) {
       continue;
     }
     await pool.query(
-      `INSERT INTO materials (subject, title, description, content, estimated_minutes, sort_order, status, is_published, author_id)
-       VALUES (?, ?, ?, ?, ?, ?, 'published', 1, ?)`,
-      [m.subject, m.title, m.description, m.content, m.estimated_minutes, m.sort_order, authorId]
+      `INSERT INTO materials (subject, title, description, content, image_url, estimated_minutes, sort_order, status, is_published, author_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', 1, ?)`,
+      [m.subject, m.title, m.description, m.content, m.image_url || null, m.estimated_minutes, m.sort_order, authorId]
     );
     log(`  dibuat: ${m.subject} / ${m.title}`);
   }
