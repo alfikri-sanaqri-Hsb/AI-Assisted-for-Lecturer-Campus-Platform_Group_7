@@ -23,7 +23,7 @@ async function getVideos(userId, subject, dateWib) {
 
 async function findPublishedVideo(videoId) {
   const [rows] = await pool.query(
-    'SELECT id FROM videos WHERE id = ? AND is_published = 1',
+    'SELECT id, subject, title, url, duration_minutes FROM videos WHERE id = ? AND is_published = 1',
     [videoId]
   );
   return rows[0] || null;
