@@ -350,23 +350,62 @@ Sifat: det(kA) = k² × det(A) untuk matriks 2×2.`,
   },
 ];
 
-// Video referensi. Ini video milik pihak lain, hanya untuk simulasi/demo.
-// Judul sementara: isi judul asli dan durasi setelah dicek. Ganti dengan video milik tim saat rilis.
+// Video materi UTBK SNBT (YouTube)
 const videos = [
   {
-    subject: 'Penalaran Umum',
-    title: 'Video referensi demo 1 (ganti dengan video sendiri)',
-    url: 'https://youtu.be/q80WfmtMXlQ',
-    duration_minutes: 0,
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 12',
+    url: 'https://youtu.be/WK02nJth4MI',
+    duration_minutes: 15,
     sort_order: 1,
     is_published: 1,
   },
   {
-    subject: 'Pengetahuan Kuantitatif',
-    title: 'Video referensi demo 2 (ganti dengan video sendiri)',
-    url: 'https://youtu.be/gybh-JAWLLM',
-    duration_minutes: 0,
-    sort_order: 1,
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 11',
+    url: 'https://youtu.be/SkVQFUmUVnQ',
+    duration_minutes: 15,
+    sort_order: 2,
+    is_published: 1,
+  },
+  {
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 10',
+    url: 'https://youtu.be/ZBiJjaKiU1M',
+    duration_minutes: 15,
+    sort_order: 3,
+    is_published: 1,
+  },
+  {
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 9',
+    url: 'https://youtu.be/9pejdmfJziU',
+    duration_minutes: 15,
+    sort_order: 4,
+    is_published: 1,
+  },
+  {
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 8',
+    url: 'https://youtu.be/_tjt8nrErWg',
+    duration_minutes: 15,
+    sort_order: 5,
+    is_published: 1,
+  },
+  {
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 7',
+    url: 'https://youtu.be/ncuSpQACAwM',
+    duration_minutes: 15,
+    sort_order: 6,
+    is_published: 1,
+  },
+  {
+    subject: 'Pemahaman Bacaan dan Menulis',
+    title: 'Soal Pemahaman Bacaan dan Menulis | Soal Asli UTBK SNBT | Part 3',
+    url: 'https://youtu.be/jdV8YNINrwc',
+    duration_minutes: 15,
+    sort_order: 7,
     is_published: 1,
   },
 ];

@@ -718,10 +718,15 @@ INSERT INTO testimonials (name, university, message, is_published, sort_order) V
   ('Budi Santoso', 'Institut Teknologi Bandung', 'Tryout-nya mirip banget dengan soal asli SNBT. Sangat membantu!',  1, 2),
   ('Dewi Lestari', 'Universitas Gadjah Mada',    'Mentor di sini sabar dan selalu siap membantu. Recommended!',      1, 3);
 
--- Video contoh
+-- Video materi UTBK SNBT
 INSERT INTO videos (subject, title, url, duration_minutes, sort_order, is_published) VALUES
-  ('Penalaran Umum',          'Teknik Cepat Analogi Verbal',      'https://www.youtube.com/watch?v=example1', 12, 1, 1),
-  ('Pengetahuan Kuantitatif', 'Rumus Aljabar yang Sering Keluar', 'https://www.youtube.com/watch?v=example2', 15, 1, 1);
+  ('Pemahaman Bacaan dan Menulis', 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 12', 'https://youtu.be/WK02nJth4MI', 15, 1, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 11', 'https://youtu.be/SkVQFUmUVnQ', 15, 2, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 10', 'https://youtu.be/ZBiJjaKiU1M', 15, 3, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 9',  'https://youtu.be/9pejdmfJziU', 15, 4, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 8',  'https://youtu.be/_tjt8nrErWg', 15, 5, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 7',  'https://youtu.be/ncuSpQACAwM', 15, 6, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal Asli UTBK SNBT | Part 3', 'https://youtu.be/jdV8YNINrwc', 15, 7, 1);
 
 
 -- =============================================================================
