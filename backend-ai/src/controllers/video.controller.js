@@ -4,7 +4,20 @@ const { recordActivity } = require('../models/progress.model');
 const { toWibDate } = require('../utils/streak');
 const { parseVideoUrl } = require('../utils/videoEmbed');
 
-function formatVideo(v) {
+const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+function getPublicOrigin(req) {
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = req.get('host');
+  return host ? `${proto}://${host}` : null;
+}
+
+function formatVideo(v, req) {
+  const parsed = parseVideoUrl(v.url);
+  const origin = req ? getPublicOrigin(req) : null;
+  const playerUrl = parsed.platform === 'youtube' && parsed.video_id && origin
+    ? `${origin}/api/videos/embed/${parsed.video_id}`
+    : parsed.embed_url;
   return {
     id: Number(v.id),
     subject: v.subject,
@@ -12,8 +25,47 @@ function formatVideo(v) {
     url: v.url,
     duration_minutes: Number(v.duration_minutes || 0),
     watched_today: Boolean(v.watched_today),
-    ...parseVideoUrl(v.url),
+    ...parsed,
+    player_url: playerUrl,
   };
+}
+
+// GET /api/videos/embed/:videoId — Halaman player ringan agar WebView mengirim Referer HTTPS asli (anti Error 152/153)
+function renderYouTubeEmbed(req, res) {
+  const videoId = String(req.params.videoId || '').trim();
+  if (!YT_ID_RE.test(videoId)) {
+    return res.status(400).send('Invalid video ID');
+  }
+  const origin = getPublicOrigin(req) || 'https://sahabatalfary.app';
+  const iframeSrc = `https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.removeHeader('X-Frame-Options');
+
+  return res.send(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Video Materi</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+  </style>
+</head>
+<body>
+  <iframe
+    src="${iframeSrc}"
+    title="Video Materi"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allowfullscreen
+  ></iframe>
+</body>
+</html>`);
 }
 
 // GET /api/videos?subject=Penalaran Umum
@@ -25,7 +77,7 @@ async function getVideos(req, res, next) {
     return res.json({
       success: true,
       message: 'Daftar video',
-      data: rows.map(formatVideo),
+      data: rows.map((v) => formatVideo(v, req)),
     });
   } catch (err) {
     next(err);
@@ -46,7 +98,7 @@ async function getVideoDetail(req, res, next) {
     return res.json({
       success: true,
       message: 'Detail video',
-      data: formatVideo(video),
+      data: formatVideo(video, req),
     });
   } catch (err) {
     next(err);
@@ -82,4 +134,4 @@ async function watchVideo(req, res, next) {
   }
 }
 
-module.exports = { getVideos, getVideoDetail, watchVideo };
+module.exports = { getVideos, getVideoDetail, watchVideo, renderYouTubeEmbed };
