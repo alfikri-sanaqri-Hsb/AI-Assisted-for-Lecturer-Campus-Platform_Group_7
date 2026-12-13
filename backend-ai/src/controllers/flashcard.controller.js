@@ -1,7 +1,7 @@
 const flashcardModel = require('../models/flashcard.model');
 const handler = require('../utils/handler');
 const v = require('../utils/validators');
-const { OFFICIAL_SUBTESTS, resolveSubtestMeta } = require('../utils/utbkSubtests');
+const { OFFICIAL_SUBTESTS, resolveSubtestMeta, normalizeSubjectName } = require('../utils/utbkSubtests');
 
 function formatCard(r) {
   const meta = resolveSubtestMeta({ subject: r.subject });
@@ -60,7 +60,7 @@ async function getFlashcards(req, res, next) {
 
 function parseFlashcardBody(body = {}, isAdmin = false) {
   return {
-    subject: v.str(body.subject, 'subject', { max: 100, required: true }),
+    subject: normalizeSubjectName(v.str(body.subject, 'subject', { max: 100, required: true })),
     front: v.str(body.front, 'front', { max: 5000, required: true }),
     back: v.str(body.back, 'back', { max: 5000, required: true }),
     sort_order: v.int(body.sort_order, 'sort_order', { min: 0, max: 100000 }),

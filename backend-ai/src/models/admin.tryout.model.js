@@ -3,32 +3,42 @@ const pool = require('../config/database');
 async function listTryouts() {
   const [rows] = await pool.query(
     `SELECT t.id, t.title, t.description, t.duration_minutes, t.is_published,
+            t.status, t.review_note, t.author_id, t.withdrawal_requested, t.withdrawal_reason,
+            t.created_at, t.updated_at,
+            COALESCE(p.full_name, u.email, 'Admin') AS author_name,
             COUNT(q.id) AS question_count
-     FROM tryouts t LEFT JOIN questions q ON q.tryout_id = t.id
-     GROUP BY t.id ORDER BY t.id`
+     FROM tryouts t
+     LEFT JOIN questions q ON q.tryout_id = t.id
+     LEFT JOIN users u ON u.id = t.author_id
+     LEFT JOIN user_profiles p ON p.user_id = u.id
+     GROUP BY t.id
+     ORDER BY t.id DESC`
   );
   return rows;
 }
 
 async function createTryout({ title, description, duration_minutes, is_published }) {
+  const dur = Number(duration_minutes || 0);
   const [r] = await pool.query(
     'INSERT INTO tryouts (title, description, duration_minutes, is_published) VALUES (?, ?, ?, ?)',
-    [title, description || null, duration_minutes || 0, is_published ? 1 : 0]
+    [title, description || null, Number.isFinite(dur) ? dur : 0, is_published ? 1 : 0]
   );
   return r.insertId;
 }
 
 async function updateTryout(id, { title, description, duration_minutes, is_published }) {
+  const dur = Number(duration_minutes || 0);
+  const safeDur = Number.isFinite(dur) ? dur : 0;
   if (is_published === undefined) {
     const [r] = await pool.query(
       'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ? WHERE id = ?',
-      [title, description || null, duration_minutes || 0, id]
+      [title, description || null, safeDur, id]
     );
     return r.affectedRows;
   }
   const [r] = await pool.query(
     'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ?, is_published = ? WHERE id = ?',
-    [title, description || null, duration_minutes || 0, is_published ? 1 : 0, id]
+    [title, description || null, safeDur, is_published ? 1 : 0, id]
   );
   return r.affectedRows;
 }

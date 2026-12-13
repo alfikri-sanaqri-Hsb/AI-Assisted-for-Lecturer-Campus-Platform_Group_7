@@ -38,14 +38,18 @@ async function getRecentAttempts(userId) {
   return rows;
 }
 
-// Jadwal yang aktif, mulai dari kemarin
+// Jadwal yang aktif & belum dibatalkan/selesai, mulai dari kemarin
 async function getUpcomingSchedules() {
   const [rows] = await pool.query(
-    `SELECT id, type, title, starts_at
-     FROM schedules
-     WHERE is_active = 1 AND starts_at >= NOW() - INTERVAL 1 DAY
-     ORDER BY starts_at ASC
-     LIMIT 5`
+    `SELECT s.id, s.type, s.title, s.starts_at, s.ends_at, s.platform, s.meet_url, s.status, s.notes,
+            m.name AS mentor_name
+     FROM schedules s
+     LEFT JOIN mentors m ON m.id = s.mentor_id
+     WHERE s.is_active = 1
+       AND (s.status IS NULL OR s.status NOT IN ('Dibatalkan', 'Selesai'))
+       AND s.starts_at >= NOW() - INTERVAL 1 DAY
+     ORDER BY s.starts_at ASC
+     LIMIT 10`
   );
   return rows;
 }

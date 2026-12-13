@@ -5,6 +5,7 @@ const v = require('../utils/validators');
 const { parseListQuery, buildMeta } = require('../utils/listQuery');
 const { parseMaterialBody, parseVideoBody } = require('../utils/contentInput');
 const { STATUSES, transition } = require('../utils/contentStatus');
+const { normalizeSubjectName } = require('../utils/utbkSubtests');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -47,16 +48,22 @@ const getMaterial = handler(async (req, res) => {
 // POST /api/admin/materials   admin boleh langsung status "draft" atau "published"
 const createMaterial = handler(async (req, res) => {
   const d = parseMaterialBody(req.body);
-  const status = v.oneOf(req.body.status, 'status', ['draft', 'published']) || 'draft';
+  d.subject = normalizeSubjectName(d.subject);
+  const rawStatus = req.body.status !== undefined && req.body.status !== '' ? String(req.body.status).toLowerCase() : 'published';
+  const status = v.oneOf(rawStatus, 'status', ['draft', 'published']) || 'published';
   const id = await model.createMaterial(d, { status, isPublished: status === 'published' ? 1 : 0, authorId: req.user.id });
-  res.status(201).json({ success: true, message: 'Materi dibuat', data: { id, status } });
+  const row = await model.getMaterial(id);
+  res.status(201).json({ success: true, message: 'Materi dibuat', data: row || { id, status } });
 });
 
 const updateMaterial = handler(async (req, res) => {
   const id = v.id(req.params.id);
-  const changed = await model.updateMaterial(id, parseMaterialBody(req.body));
+  const d = parseMaterialBody(req.body);
+  d.subject = normalizeSubjectName(d.subject);
+  const changed = await model.updateMaterial(id, d);
   if (!changed) throw notFound('Materi');
-  res.json({ success: true, message: 'Materi diperbarui', data: { id } });
+  const row = await model.getMaterial(id);
+  res.json({ success: true, message: 'Materi diperbarui', data: row || { id } });
 });
 
 const deleteMaterial = handler(async (req, res) => {

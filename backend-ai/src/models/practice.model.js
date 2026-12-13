@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { normalizeSubjectName } = require('../utils/utbkSubtests');
 
 // Soal acak untuk latihan. Kunci jawaban tidak diambil di sini.
 // Latihan HANYA memakai bank soal (tryout_id NULL). Soal milik tryout tidak muncul di latihan.
@@ -8,8 +9,14 @@ async function getPracticeQuestions(subject, limit) {
   // Hanya soal yang sudah diterbitkan (published) dan bukan milik tryout yang boleh dilihat siswa
   let where = "WHERE q.status = 'published' AND q.tryout_id IS NULL";
   if (subject) {
-    where += ' AND q.subject = ?';
-    params.push(subject);
+    const normalized = normalizeSubjectName(subject);
+    if (normalized !== subject) {
+      where += ' AND (q.subject = ? OR q.subject = ?)';
+      params.push(subject, normalized);
+    } else {
+      where += ' AND q.subject = ?';
+      params.push(subject);
+    }
   }
   params.push(limit);
 

@@ -1,12 +1,19 @@
 const pool = require('../config/database');
+const { normalizeSubjectName } = require('../utils/utbkSubtests');
 
 // Siswa hanya melihat materi yang sudah TERBIT (is_published = 1) dan membawa link materinya (content_url)
 async function findAllMaterials(userId, subject) {
   const params = [userId];
   let where = 'WHERE m.is_published = 1';
   if (subject) {
-    where += ' AND m.subject = ?';
-    params.push(subject);
+    const normalized = normalizeSubjectName(subject);
+    if (normalized !== subject) {
+      where += ' AND (m.subject = ? OR m.subject = ?)';
+      params.push(subject, normalized);
+    } else {
+      where += ' AND m.subject = ?';
+      params.push(subject);
+    }
   }
 
   const [rows] = await pool.query(

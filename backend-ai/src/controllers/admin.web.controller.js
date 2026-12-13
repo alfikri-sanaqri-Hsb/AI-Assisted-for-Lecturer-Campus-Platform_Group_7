@@ -12,6 +12,7 @@ const { hashPassword } = require('../utils/password');
 const pool = require('../config/database');
 const { parseQuestionBody: parseQuestionBodyShared } = require('../utils/questionInput');
 const { parseShortAnswers } = require('../utils/grading');
+const { normalizeSubjectName } = require('../utils/utbkSubtests');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -289,6 +290,7 @@ const getQuestion = handler(async (req, res) => {
 // status awal 'draft'. Admin boleh langsung menerbitkan: kirim "status": "published" (atau "PUBLISHED").
 const createQuestion = handler(async (req, res) => {
   const q = parseQuestionBody(req.body);
+  q.subject = normalizeSubjectName(q.subject);
   const status = req.body.status === undefined || req.body.status === ''
     ? 'draft' : normalizeStatus(req.body.status, ['draft', 'published']);
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
@@ -305,6 +307,7 @@ const createQuestion = handler(async (req, res) => {
 const updateQuestion = handler(async (req, res) => {
   const id = v.id(req.params.id);
   const q = parseQuestionBody(req.body);
+  q.subject = normalizeSubjectName(q.subject);
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }

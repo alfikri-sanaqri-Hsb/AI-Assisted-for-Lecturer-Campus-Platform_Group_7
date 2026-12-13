@@ -35,10 +35,16 @@ function formatSchedule(row, today) {
   else label = `Sisa ${daysLeft} Hari Lagi`;
 
   return {
-    id: row.id,
+    id: Number(row.id),
     type: row.type,
     title: row.title,
     starts_at: startsAt.toISOString(),
+    ends_at: row.ends_at ? new Date(row.ends_at).toISOString() : null,
+    platform: row.platform || null,
+    meet_url: row.meet_url || null,
+    status: row.status || 'Terjadwal',
+    mentor_name: row.mentor_name || null,
+    notes: row.notes || null,
     label,
   };
 }

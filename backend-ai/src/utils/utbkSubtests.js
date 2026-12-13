@@ -67,4 +67,11 @@ function resolveSubtestMeta({ subtestId, subtestName, subject } = {}) {
   };
 }
 
-module.exports = { OFFICIAL_SUBTESTS, matchOfficialSubtest, resolveSubtestMeta };
+function normalizeSubjectName(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return s;
+  const official = matchOfficialSubtest(s);
+  return official ? official.name : s;
+}
+
+module.exports = { OFFICIAL_SUBTESTS, matchOfficialSubtest, resolveSubtestMeta, normalizeSubjectName };
