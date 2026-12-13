@@ -54,7 +54,7 @@ function parseVideoUrl(rawUrl) {
     return {
       platform: 'youtube',
       video_id: id,
-      embed_url: `https://www.youtube.com/embed/${id}?rel=0&playsinline=1`,
+      embed_url: `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&mute=0`,
       thumbnail_url: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
       can_embed: true,
       player_type: 'youtube',

@@ -16,7 +16,7 @@ test('YouTube watch, youtu.be, shorts, embed menghasilkan embed_url & thumbnail'
     assert.equal(r.can_embed, true);
     assert.equal(r.player_type, 'youtube');
     assert.equal(r.thumbnail_url, 'https://img.youtube.com/vi/q80WfmtMXlQ/hqdefault.jpg');
-    assert.match(r.embed_url, /^https:\/\/www\.youtube\.com\/embed\/q80WfmtMXlQ/);
+    assert.match(r.embed_url, /^https:\/\/www\.youtube-nocookie\.com\/embed\/q80WfmtMXlQ/);
   }
 });
 
