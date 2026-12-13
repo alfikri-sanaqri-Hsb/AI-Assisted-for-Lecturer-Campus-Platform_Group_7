@@ -1,5 +1,5 @@
 const progressModel = require('../models/progress.model');
-const { toWibDate, calculateStreak } = require('../utils/streak');
+const { toWibDate, getWibMonthKey, analyzeStreak, MONTHLY_RESTORE_LIMIT } = require('../utils/streak');
 
 // Menggabungkan progres materi dan akurasi per subtes
 function buildSubjects(progressRows, accuracyRows) {
@@ -28,23 +28,101 @@ function buildSubjects(progressRows, accuracyRows) {
 async function getSummary(req, res, next) {
   try {
     const userId = req.user.id;
+    const now = new Date();
+    const monthKey = getWibMonthKey(now);
 
-    const [totalPoints, activityDates] = await Promise.all([
+    const [totalPoints, activityDates, restoresUsed] = await Promise.all([
       progressModel.getTotalPoints(userId),
       progressModel.getActivityDates(userId),
+      progressModel.countMonthlyRestores(userId, monthKey),
     ]);
 
-    const streakDays = calculateStreak(activityDates, toWibDate());
-    const lastActivity = activityDates.length > 0 ? activityDates[activityDates.length - 1] : null;
+    const streak = analyzeStreak(activityDates, { now, restoresUsedThisMonth: restoresUsed });
 
     return res.json({
       success: true,
       message: 'Ringkasan progres',
       data: {
         total_points: totalPoints,
-        streak_days: streakDays,
-        last_activity_date: lastActivity,
+        streak_days: streak.streak_days,
+        last_activity_date: streak.last_activity_date,
+        streak,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/progress/streak
+async function getStreak(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const now = new Date();
+    const monthKey = getWibMonthKey(now);
+    const [activityDates, restoresUsed] = await Promise.all([
+      progressModel.getActivityDates(userId),
+      progressModel.countMonthlyRestores(userId, monthKey),
+    ]);
+    const streak = analyzeStreak(activityDates, { now, restoresUsedThisMonth: restoresUsed });
+    return res.json({
+      success: true,
+      message: 'Status streak belajar',
+      data: streak,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/progress/streak/restore
+async function restoreStreak(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const now = new Date();
+    const monthKey = getWibMonthKey(now);
+
+    const [activityDates, restoresUsed] = await Promise.all([
+      progressModel.getActivityDates(userId),
+      progressModel.countMonthlyRestores(userId, monthKey),
+    ]);
+    const current = analyzeStreak(activityDates, { now, restoresUsedThisMonth: restoresUsed });
+
+    if (current.status === 'safe' || current.status === 'at_risk') {
+      return res.status(400).json({
+        success: false,
+        message: 'Streak kamu masih aktif, tidak perlu di-restore.',
+        data: current,
+      });
+    }
+    if (current.restore_quota.remaining <= 0) {
+      return res.status(422).json({
+        success: false,
+        message: `Jatah restore streak bulan ini sudah habis (maksimal ${MONTHLY_RESTORE_LIMIT}x per bulan).`,
+        data: current,
+      });
+    }
+    if (!current.can_restore || current.missed_dates.length === 0) {
+      return res.status(422).json({
+        success: false,
+        message: 'Streak sudah terlewat terlalu lama sehingga tidak dapat di-restore.',
+        data: current,
+      });
+    }
+
+    await progressModel.applyStreakRestore(userId, {
+      monthKey,
+      missedDates: current.missed_dates,
+      restoredStreakDays: current.restorable_streak,
+    });
+
+    const updatedDates = await progressModel.getActivityDates(userId);
+    const updated = analyzeStreak(updatedDates, { now, restoresUsedThisMonth: restoresUsed + 1 });
+
+    return res.status(200).json({
+      success: true,
+      message: `Streak ${updated.streak_days} hari berhasil dipulihkan! Sisa jatah restore bulan ini: ${updated.restore_quota.remaining}x.`,
+      data: updated,
     });
   } catch (err) {
     next(err);
@@ -55,19 +133,20 @@ async function getSummary(req, res, next) {
 async function getOverview(req, res, next) {
   try {
     const userId = req.user.id;
+    const now = new Date();
+    const monthKey = getWibMonthKey(now);
 
-    const [totalPoints, activityDates, subjectProgress, subjectAccuracy, tryouts] =
+    const [totalPoints, activityDates, restoresUsed, subjectProgress, subjectAccuracy, tryouts] =
       await Promise.all([
         progressModel.getTotalPoints(userId),
         progressModel.getActivityDates(userId),
+        progressModel.countMonthlyRestores(userId, monthKey),
         progressModel.getSubjectProgress(userId),
         progressModel.getSubjectAccuracy(userId),
         progressModel.getTryoutHistory(userId),
       ]);
 
-    const streakDays = calculateStreak(activityDates, toWibDate());
-    const lastActivity = activityDates.length > 0 ? activityDates[activityDates.length - 1] : null;
-
+    const streak = analyzeStreak(activityDates, { now, restoresUsedThisMonth: restoresUsed });
     const subjects = buildSubjects(subjectProgress, subjectAccuracy);
 
     // Kekuatan: 2 subtes dengan akurasi tertinggi
@@ -89,8 +168,9 @@ async function getOverview(req, res, next) {
       data: {
         summary: {
           total_points: totalPoints,
-          streak_days: streakDays,
-          last_activity_date: lastActivity,
+          streak_days: streak.streak_days,
+          last_activity_date: streak.last_activity_date,
+          streak,
         },
         tryouts: tryouts.map((t) => ({
           attempt_id: t.attempt_id,
@@ -111,4 +191,4 @@ async function getOverview(req, res, next) {
   }
 }
 
-module.exports = { getSummary, getOverview, buildSubjects };
+module.exports = { getSummary, getOverview, getStreak, restoreStreak, buildSubjects };

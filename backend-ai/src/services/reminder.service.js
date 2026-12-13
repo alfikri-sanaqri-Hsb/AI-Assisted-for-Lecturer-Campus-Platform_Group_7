@@ -10,6 +10,7 @@
 const pool = require('../config/database');
 const device = require('../models/device.model');
 const notifier = require('./notification.service');
+const streakReminder = require('./streakReminder.service');
 const { toWibDateTime } = require('../utils/wibTime');
 
 const LEAD_MINUTES = Number(process.env.REMINDER_LEAD_MINUTES) || 30;
@@ -83,6 +84,8 @@ function start() {
     try {
       const r = await runOnce();
       if (r.sent) console.log(`🔔 Pengingat jadwal terkirim ke ${r.sent} perangkat`);
+      const sr = await streakReminder.runOnce();
+      if (sr.sent) console.log(`🔥 Pengingat streak (${sr.window}) terkirim ke ${sr.sent} perangkat`);
     } catch (e) {
       console.error('❌ Pengingat jadwal gagal:', e.message);
     } finally {

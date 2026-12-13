@@ -32,7 +32,10 @@ Acuan tunggal (single source of truth) untuk integrasi **Mobile (Flutter)** dan 
 | `PUT` | `/api/users/profile` | Update profil (`full_name`, `nickname`, `phone_number`, `date_of_birth`, `major`, `university`, `profile_picture`) |
 | `PUT` | `/api/users/password` | Ubah password (`{ current_password, new_password }`) |
 | `GET` | `/api/home` | Ringkasan halaman Home (profil, poin, streak, misi harian, jadwal mendatang, testimoni, promo) |
-| `GET` | `/api/progress` | Progres belajar siswa (progres per subtes, riwayat tryout, streak, total poin) |
+| `GET` | `/api/progress/summary` | Ringkasan poin, `streak_days`, dan objek `streak` (termasuk status & kuota restore) |
+| `GET` | `/api/progress/overview` | Progres lengkap siswa (summary + streak, progres per subtes, kekuatan/kelemahan, riwayat tryout) |
+| `GET` | `/api/progress/streak` | Status streak lengkap (`safe`/`at_risk`/`restorable`/`broken`/`inactive`, `hours_until_reset`, `can_restore`, `restorable_streak`, `missed_dates`, `restore_quota` 3x/bulan) |
+| `POST` | `/api/progress/streak/restore` | Pulihkan streak yang baru terlewat (maks. 2 hari bolong, jatah **3x per bulan** WIB, ala TikTok) |
 | `GET` | `/api/ranking` | Papan peringkat (`?mode=tryout|practice|all&limit=20`) |
 | `GET` | `/api/settings` | Pengaturan publik & preferensi user |
 | `POST` | `/api/feedback` | Kirim masukan siswa |

@@ -9,5 +9,7 @@ router.use(authMiddleware, requireRole('student'));
 
 router.get('/summary', progressController.getSummary);
 router.get('/overview', progressController.getOverview);
+router.get('/streak', progressController.getStreak);
+router.post('/streak/restore', progressController.restoreStreak);
 
 module.exports = router;

@@ -2,7 +2,7 @@ const homeModel = require('../models/home.model');
 const progressModel = require('../models/progress.model');
 const practiceModel = require('../models/practice.model');
 const videoModel = require('../models/video.model');
-const { toWibDate, calculateStreak } = require('../utils/streak');
+const { toWibDate, getWibMonthKey, analyzeStreak } = require('../utils/streak');
 
 const DAILY_QUESTION_TARGET = 10;
 const DAILY_VIDEO_TARGET = 3;
@@ -47,12 +47,15 @@ function formatSchedule(row, today) {
 async function getHome(req, res, next) {
   try {
     const userId = req.user.id;
-    const today = toWibDate();
+    const now = new Date();
+    const today = toWibDate(now);
+    const monthKey = getWibMonthKey(now);
 
     const [
       user,
       totalPoints,
       activityDates,
+      restoresUsed,
       subjectProgress,
       lastMaterial,
       recentAttempts,
@@ -64,6 +67,7 @@ async function getHome(req, res, next) {
       homeModel.getUserSummary(userId),
       progressModel.getTotalPoints(userId),
       progressModel.getActivityDates(userId),
+      progressModel.countMonthlyRestores(userId, monthKey),
       progressModel.getSubjectProgress(userId),
       homeModel.getLastCompletedMaterial(userId),
       homeModel.getRecentAttempts(userId),
@@ -73,7 +77,8 @@ async function getHome(req, res, next) {
       videoModel.countWatchedOn(userId, today),
     ]);
 
-    const streakDays = calculateStreak(activityDates, today);
+    const streak = analyzeStreak(activityDates, { now, restoresUsedThisMonth: restoresUsed });
+    const streakDays = streak.streak_days;
 
     // Lanjutkan Belajar: subtes dari materi terakhir yang diselesaikan
     let continueLearning = null;
@@ -127,6 +132,7 @@ async function getHome(req, res, next) {
         },
         points: totalPoints,
         streak_days: streakDays,
+        streak,
         continue_learning: continueLearning,
         daily_missions: dailyMissions,
         promo: PROMO,

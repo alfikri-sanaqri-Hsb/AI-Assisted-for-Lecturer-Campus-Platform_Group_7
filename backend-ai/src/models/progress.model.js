@@ -93,6 +93,38 @@ async function getTryoutHistory(userId) {
   return rows;
 }
 
+// Hitung berapa kali siswa memakai Restore Streak di bulan tertentu (format YYYY-MM)
+async function countMonthlyRestores(userId, monthKey) {
+  const [[row]] = await pool.query(
+    'SELECT COUNT(*) AS total FROM user_streak_restores WHERE user_id = ? AND month_key = ?',
+    [userId, monthKey]
+  );
+  return Number(row ? row.total : 0);
+}
+
+// Pulihkan streak dalam 1 transaksi: isi tanggal bolong ke user_activity_days + catat kuota bulanan
+async function applyStreakRestore(userId, { monthKey, missedDates, restoredStreakDays }) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const dateStr of missedDates) {
+      // eslint-disable-next-line no-await-in-loop
+      await recordActivity(conn, userId, dateStr);
+    }
+    await conn.query(
+      `INSERT INTO user_streak_restores (user_id, month_key, restored_dates, restored_streak_days)
+       VALUES (?, ?, ?, ?)`,
+      [userId, monthKey, JSON.stringify(missedDates), restoredStreakDays]
+    );
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 module.exports = {
   recordActivity,
   getTotalPoints,
@@ -100,4 +132,6 @@ module.exports = {
   getSubjectProgress,
   getSubjectAccuracy,
   getTryoutHistory,
+  countMonthlyRestores,
+  applyStreakRestore,
 };
