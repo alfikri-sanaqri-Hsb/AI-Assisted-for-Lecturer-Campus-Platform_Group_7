@@ -7,6 +7,7 @@ const router = express.Router();
 
 router.use(authMiddleware, requireRole('student'));
 
+router.get('/subtests', flashcardController.getFlashcardSubtests);
 router.get('/', flashcardController.getFlashcards);
 
 module.exports = router;

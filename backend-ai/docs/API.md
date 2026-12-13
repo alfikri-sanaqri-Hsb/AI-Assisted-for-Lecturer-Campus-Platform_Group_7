@@ -50,7 +50,8 @@ Acuan tunggal (single source of truth) untuk integrasi **Mobile (Flutter)** dan 
 | `GET` | `/api/videos` | Daftar video materi terbit (`?subject=...`), dilengkapi metadata embed & thumbnail |
 | `GET` | `/api/videos/:id` | Detail 1 video materi beserta metadata embed & thumbnail |
 | `POST` | `/api/videos/:id/watch` | Catat video sudah ditonton hari ini (untuk misi harian) |
-| `GET` | `/api/flashcards` | Daftar flashcard terbit (`?subject=...`) |
+| `GET` | `/api/flashcards/subtests` | Daftar 7 subtes resmi + `card_count` kartu terbit (`[{ subtest_id, subtest_name, card_count }]`) |
+| `GET` | `/api/flashcards` | Daftar flashcard terbit. Filter opsional: `?subtest_id=1` (disarankan) atau `?subject=Penalaran Umum`. Wajib Bearer token siswa. Tiap kartu: `{ id, subtest_id, subtest_name, subject, question, answer, front, back, sort_order }` |
 | `GET` | `/api/practice/questions` | Ambil soal latihan terbit (`?subject=...&limit=10`) |
 | `POST` | `/api/practice/submit` | Submit jawaban latihan (mendukung `multiple_choice` & `short_answer`) |
 

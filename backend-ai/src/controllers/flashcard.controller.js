@@ -1,17 +1,58 @@
 const flashcardModel = require('../models/flashcard.model');
 const handler = require('../utils/handler');
 const v = require('../utils/validators');
+const { OFFICIAL_SUBTESTS, resolveSubtestMeta } = require('../utils/utbkSubtests');
 
-// GET /api/flashcards?subject=Penalaran Umum (siswa: hanya yang terbit)
-async function getFlashcards(req, res, next) {
+function formatCard(r) {
+  const meta = resolveSubtestMeta({ subject: r.subject });
+  return {
+    id: Number(r.id),
+    subtest_id: meta.subtest_id,
+    subtest_name: meta.subtest_name,
+    subject: meta.subtest_name || r.subject,
+    question: r.front,
+    answer: r.back,
+    front: r.front,
+    back: r.back,
+    sort_order: Number(r.sort_order || 0),
+  };
+}
+
+// GET /api/flashcards/subtests -> 7 subtes resmi + jumlah kartu terbit
+async function getFlashcardSubtests(req, res, next) {
   try {
-    const subject = req.query.subject ? String(req.query.subject).trim() : null;
-    const rows = await flashcardModel.getFlashcards(subject);
+    const rows = await flashcardModel.getFlashcards(null);
+    const counts = new Map();
+    for (const c of rows.map(formatCard)) counts.set(c.subtest_id, (counts.get(c.subtest_id) || 0) + 1);
     return res.json({
       success: true,
-      message: 'Daftar flashcard',
-      data: rows,
+      message: 'Daftar subtes flashcard',
+      data: OFFICIAL_SUBTESTS.map((s) => ({
+        subtest_id: s.id,
+        subtest_name: s.name,
+        card_count: counts.get(s.id) || 0,
+      })),
     });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// GET /api/flashcards?subtest_id=1  (atau ?subject=Penalaran Umum). Tanpa filter = semua kartu terbit.
+async function getFlashcards(req, res, next) {
+  try {
+    let cards = (await flashcardModel.getFlashcards(null)).map(formatCard);
+    if (req.query.subtest_id !== undefined && req.query.subtest_id !== '') {
+      const sid = Number(req.query.subtest_id);
+      if (!Number.isInteger(sid) || sid < 1) {
+        return res.status(400).json({ success: false, message: 'subtest_id tidak valid' });
+      }
+      cards = cards.filter((c) => c.subtest_id === sid);
+    } else if (req.query.subject) {
+      const want = resolveSubtestMeta({ subject: String(req.query.subject).trim() });
+      cards = cards.filter((c) => c.subtest_id === want.subtest_id);
+    }
+    return res.json({ success: true, message: 'Daftar flashcard', data: cards });
   } catch (err) {
     return next(err);
   }
@@ -92,6 +133,7 @@ const deleteMentorFlashcard = handler(async (req, res) => {
 
 module.exports = {
   getFlashcards,
+  getFlashcardSubtests,
   listAdminFlashcards,
   createAdminFlashcard,
   updateAdminFlashcard,
