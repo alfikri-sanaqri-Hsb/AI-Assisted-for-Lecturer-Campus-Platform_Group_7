@@ -141,6 +141,7 @@ Berdasarkan selisih `diff = skor_siswa - rata_rata_target`:
 
 ## 7. Daftar Dokumentasi di `backend-ai/docs/`
 - `API.md` — Kontrak API utama (dokumen ini)
+- `ARSITEKTUR_DATABASE.md` — Penjelasan lengkap 35 tabel, kolom, dan relasi database MySQL
 - `KONFIRMASI_INTEGRASI_FRONTEND.md` — Kontrak lengkap Panel Web Admin & Mentor
 - `ALUR_WEB_BACKEND_MOBILE.md` — Arsitektur & alur sistem end-to-end
 - `KEAMANAN.md` — Ringkasan kontrol keamanan backend
