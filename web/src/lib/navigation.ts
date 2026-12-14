@@ -19,7 +19,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
   admin: [
     {
       title: "Utama",
-      items: [{ label: "Dashboard", icon: "dashboard", href: "/admin/dashboard" }],
+      items: [
+        { label: "Dashboard", icon: "dashboard", href: "/admin/dashboard" },
+        { label: "Analitik", icon: "chart", href: "/admin/analytics" },
+      ],
     },
     {
       title: "Pengguna",
@@ -50,7 +53,10 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
   mentor: [
     {
       title: "Utama",
-      items: [{ label: "Dashboard", icon: "dashboard", href: "/mentor/dashboard" }],
+      items: [
+        { label: "Dashboard", icon: "dashboard", href: "/mentor/dashboard" },
+        { label: "Analitik", icon: "chart", href: "/mentor/analytics" },
+      ],
     },
     {
       title: "Akademik",

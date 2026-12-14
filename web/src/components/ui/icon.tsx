@@ -141,6 +141,7 @@ const iconPaths = {
       <path d="M7 13h6" />
     </>
   ),
+  chart: <path d="M4 4v16h16M8 16v-5M12 16V8M16 16v-3" />,
   "chevron-down": <path d="m6 9 6 6 6-6" />,
   "chevron-up": <path d="m18 15-6-6-6 6" />,
   "chevron-left": <path d="m15 18-6-6 6-6" />,
