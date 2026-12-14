@@ -1,26 +1,194 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Token merek: biru primer, biru lembut, putih (sesuai konsep visual) */
+@theme {
+  --color-brand: #2563eb;
+  --color-brand-strong: #1d4ed8;
+  --color-brand-soft: #eff6ff;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Warna tombol: biru lebih lembut dari brand, tetap lolos kontras AA (4.67:1 dengan teks putih) */
+  --color-action: #3b6fdc;
+  --color-action-strong: #2f5fc4;
+  --color-action-deep: #2552a8;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* Animasi masuk dengan blur-in, dipakai di Hero (murni CSS, tanpa JS) */
+  --animate-enter: enter 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Kartu mengambang pelan pada ilustrasi Hero */
+  --animate-float: float 7s ease-in-out infinite;
+  /* Bar progres tumbuh dari kiri */
+  --animate-grow: grow 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Titik denyut kecil pada lencana */
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+  /* Aurora latar section: melayang sangat pelan */
+  --animate-aurora: aurora 26s ease-in-out infinite alternate;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+      filter: blur(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      /* "none" (bukan blur(0)) agar elemen tidak menjadi backdrop root
+         bagi efek kaca di dalamnya setelah animasi selesai */
+      filter: none;
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes aurora {
+    from {
+      transform: translate3d(-2%, 1%, 0) scale(1);
+    }
+    to {
+      transform: translate3d(2%, -2%, 0) scale(1.08);
+    }
+  }
+
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.25;
+      transform: scale(1.9);
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Font: Plus Jakarta Sans dimuat lewat next/font di layout.tsx */
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Aurora gradient: empat pendar lembut dalam keluarga biru, memudar ke transparan.
+   Dua susunan yang saling dicerminkan agar tiap section terasa berbeda. */
+@utility aurora-a {
+  background-image:
+    radial-gradient(46% 40% at 10% 16%, rgb(147 197 253 / 0.55), transparent 72%),
+    radial-gradient(40% 44% at 90% 20%, rgb(165 243 252 / 0.5), transparent 72%),
+    radial-gradient(50% 42% at 74% 84%, rgb(199 210 254 / 0.6), transparent 72%),
+    radial-gradient(38% 38% at 16% 90%, rgb(186 230 253 / 0.55), transparent 72%);
+}
+
+@utility aurora-b {
+  background-image:
+    radial-gradient(44% 42% at 90% 14%, rgb(199 210 254 / 0.6), transparent 72%),
+    radial-gradient(42% 40% at 8% 24%, rgb(165 243 252 / 0.5), transparent 72%),
+    radial-gradient(46% 42% at 24% 86%, rgb(147 197 253 / 0.55), transparent 72%),
+    radial-gradient(40% 38% at 86% 88%, rgb(186 230 253 / 0.55), transparent 72%);
+}
+
+/* Pola titik halus untuk latar (versi terang dan gelap) */
+@utility dot-grid {
+  background-image: radial-gradient(
+    rgb(37 99 235 / 0.2) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+@utility dot-grid-light {
+  background-image: radial-gradient(
+    rgb(255 255 255 / 0.16) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+:root {
+  color-scheme: light;
+  /* Tinggi header sticky + sedikit ruang napas, dipakai untuk offset anchor */
+  --header-offset: 6rem;
+}
+
+/* Tautan anchor tidak lagi tertutup header sticky */
+html {
+  scroll-padding-top: var(--header-offset);
+}
+
+/* Gulir halus hanya untuk pengguna yang tidak meminta gerakan dikurangi */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Indikator fokus keyboard yang jelas dan konsisten */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+/* Animasi masuk saat scroll (dipicu ScrollReveal; elemen bertanda data-reveal).
+   Varian lewat nilai atribut: data-reveal="scale". */
+[data-reveal-state] {
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-reveal-state="hidden"] {
+  opacity: 0;
+  transform: translateY(22px);
+  filter: blur(8px);
+}
+
+[data-reveal="scale"][data-reveal-state="hidden"] {
+  transform: translateY(14px) scale(0.96);
+}
+
+[data-reveal-state="shown"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* Jeda bertahap untuk elemen bersaudara */
+[data-reveal-state]:nth-child(2) {
+  transition-delay: 90ms;
+}
+[data-reveal-state]:nth-child(3) {
+  transition-delay: 180ms;
+}
+[data-reveal-state]:nth-child(4) {
+  transition-delay: 270ms;
+}
+[data-reveal-state]:nth-child(5) {
+  transition-delay: 360ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
 }
