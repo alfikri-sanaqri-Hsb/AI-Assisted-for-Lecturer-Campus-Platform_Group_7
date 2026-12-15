@@ -313,7 +313,13 @@ async function setSubtestQuestions(tryoutId, subtestId, ids) {
       const missing = ids.filter((x) => !known.has(x));
       if (missing.length) { await conn.rollback(); return { error: `soal tidak ditemukan: ${missing.join(', ')}` }; }
       const taken = found.filter((r) => r.tryout_id !== null && r.tryout_id !== tryoutId).map((r) => r.id);
-      if (taken.length) { await conn.rollback(); return { error: `soal sudah dipakai tryout lain: ${taken.join(', ')}`, conflict: true }; }
+      if (taken.length) {
+        await conn.rollback();
+        return {
+          error: `Soal sudah dipakai pada paket tryout lain (ID: ${taken.join(', ')}). Lepas dulu dari paket lain atau pilih soal yang belum terpakai.`,
+          conflict: true,
+        };
+      }
     }
     if (ids.length) {
       await conn.query(
@@ -669,16 +675,23 @@ async function listTryoutsByAuthor(authorId) {
   return rows;
 }
 
-async function createMentorTryout({ title, description, duration_minutes }, authorId) {
+async function createMentorTryout({ title, description, duration_minutes, is_premium = false }, authorId) {
   const [r] = await pool.query(
-    `INSERT INTO tryouts (title, description, duration_minutes, is_published, status, author_id)
-     VALUES (?, ?, ?, 0, 'draft', ?)`,
-    [title, description || null, duration_minutes || 0, authorId]
+    `INSERT INTO tryouts (title, description, duration_minutes, is_premium, is_published, status, author_id)
+     VALUES (?, ?, ?, ?, 0, 'draft', ?)`,
+    [title, description || null, duration_minutes || 0, is_premium ? 1 : 0, authorId]
   );
   return r.insertId;
 }
 
-async function updateMentorTryout(id, { title, description, duration_minutes }) {
+async function updateMentorTryout(id, { title, description, duration_minutes, is_premium }) {
+  if (is_premium !== undefined) {
+    const [r] = await pool.query(
+      'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ?, is_premium = ? WHERE id = ?',
+      [title, description || null, duration_minutes || 0, is_premium ? 1 : 0, id]
+    );
+    return r.affectedRows;
+  }
   const [r] = await pool.query(
     'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ? WHERE id = ?',
     [title, description || null, duration_minutes || 0, id]

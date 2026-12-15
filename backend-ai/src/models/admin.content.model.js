@@ -183,8 +183,18 @@ async function deleteVideo(id, authorId = null) {
   return r.affectedRows;
 }
 
+async function submitVideo(id, authorId) {
+  const [r] = await pool.query(
+    `UPDATE videos
+        SET status = 'pending_review', is_published = 0
+      WHERE id = ? AND author_id = ?`,
+    [id, authorId]
+  );
+  return r.affectedRows;
+}
+
 module.exports = {
   MATERIAL_SORT, VIDEO_SORT,
   listMaterials, getMaterial, createMaterial, updateMaterial, deleteMaterial, setMaterialStatus, ownSummary,
-  listVideos, createVideo, updateVideo, deleteVideo,
+  listVideos, createVideo, updateVideo, deleteVideo, submitVideo,
 };

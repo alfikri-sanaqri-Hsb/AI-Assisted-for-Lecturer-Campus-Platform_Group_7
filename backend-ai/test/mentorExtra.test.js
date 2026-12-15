@@ -13,7 +13,7 @@ const pool = {
     }
     if (/SELECT id FROM mentors WHERE user_id/.test(sql)) return [db.mentor ? [{ id: db.mentor.id }] : []];
     if (/INSERT INTO materials/.test(sql)) { const id = db.nextId++; db.materials.push({ id, author_id: params[10], status: params[8] }); return [{ insertId: id }]; }
-    if (/INSERT INTO tryouts/.test(sql)) { const id = db.nextId++; db.tryouts.push({ id, title: params[0], status: 'draft', author_id: params[3] }); return [{ insertId: id }]; }
+    if (/INSERT INTO tryouts/.test(sql)) { const id = db.nextId++; db.tryouts.push({ id, title: params[0], status: 'draft', is_premium: params[3] || 0, author_id: params[params.length - 1] }); return [{ insertId: id }]; }
     if (/UPDATE tryouts SET status/.test(sql)) { const t = db.tryouts.find((x) => x.id === params[3]); t.status = params[0]; return [{ affectedRows: 1 }]; }
     if (/FROM tryout_subtests/.test(sql) || /SELECT id FROM questions WHERE tryout_id/.test(sql)) return [[]];
     if (/FROM tryouts t/.test(sql) && /WHERE t\.id = \?/.test(sql)) return [db.tryouts.filter((x) => x.id === params[0]).map((x) => ({ ...x }))];
