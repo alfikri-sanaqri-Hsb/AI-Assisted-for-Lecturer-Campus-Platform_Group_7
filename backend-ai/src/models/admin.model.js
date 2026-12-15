@@ -26,9 +26,19 @@ async function getDashboardSummary() {
 }
 
 // Daftar siswa: data akun + profil + ringkasan tryout + target prodi pertama
-async function listStudents(f) {
+async function listStudents(f, extra = {}) {
   const s = searchClause(f.cari, ['p.full_name', 'u.email', 'p.university']);
-  const where = ["u.role = 'student'", ...s.where].join(' AND ');
+  const clauses = ["u.role = 'student'", ...s.where];
+  const params = [...s.params];
+  if (extra.status) {
+    clauses.push('u.status = ?');
+    params.push(extra.status);
+  }
+  if (extra.isPremium !== undefined && extra.isPremium !== null) {
+    clauses.push('u.is_premium = ?');
+    params.push(extra.isPremium ? 1 : 0);
+  }
+  const where = clauses.join(' AND ');
   const offset = (f.halaman - 1) * f.perHalaman;
 
   const [rows] = await pool.query(
@@ -36,6 +46,8 @@ async function listStudents(f) {
             COALESCE(p.full_name, u.email) AS name,
             u.email,
             p.phone_number AS phone,
+            p.profile_picture AS avatar_url,
+            p.profile_picture AS photo_url,
             p.university AS school,
             u.status,
             u.is_premium,
@@ -58,11 +70,11 @@ async function listStudents(f) {
       WHERE ${where}
       ORDER BY ${f.orderColumn} ${f.arah === 'asc' ? 'ASC' : 'DESC'}, u.id ASC
       LIMIT ? OFFSET ?`,
-    [...s.params, f.perHalaman, offset]
+    [...params, f.perHalaman, offset]
   );
   const [[{ total }]] = await pool.query(
     `SELECT COUNT(*) AS total FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE ${where}`,
-    s.params
+    params
   );
   return { rows, total: Number(total) };
 }
@@ -91,7 +103,10 @@ async function listMentors(f) {
   const offset = (f.halaman - 1) * f.perHalaman;
 
   const [rows] = await pool.query(
-    `SELECT m.id, m.name, m.photo_url, m.university, m.major, m.bio, m.subjects, m.group_url,
+    `SELECT m.id, m.name,
+            COALESCE(NULLIF(TRIM(m.photo_url), ''), p.profile_picture) AS photo_url,
+            COALESCE(NULLIF(TRIM(m.photo_url), ''), p.profile_picture) AS avatar_url,
+            m.university, m.major, m.bio, m.subjects, m.group_url,
             m.is_active, m.is_featured, m.user_id, m.rating, m.status, m.permissions,
             m.availability_notes, m.created_at,
             u.email AS mentor_email, p.phone_number AS mentor_phone,

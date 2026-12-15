@@ -1,4 +1,5 @@
 const model = require('../models/subscription.model');
+const mobileConfig = require('../models/mobileConfig.model');
 const payment = require('../services/payment.service');
 
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9._-]{8,100}$/;
@@ -41,12 +42,17 @@ async function ensurePaymentLink(order, userId) {
   return model.findOrderById(order.id, userId);
 }
 
-function getPlans(req, res) {
-  return res.status(200).json({
-    success: true,
-    message: 'Daftar paket berhasil diambil',
-    data: model.getPlans(),
-  });
+async function getPlans(req, res, next) {
+  try {
+    const data = await mobileConfig.getSubscriptionPlans();
+    return res.status(200).json({
+      success: true,
+      message: 'Daftar paket berhasil diambil',
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 async function getStatus(req, res, next) {
@@ -83,7 +89,14 @@ async function checkout(req, res, next) {
     const months = Number(body.duration_months);
     const paymentMethod = body.payment_method;
 
-    const plan = model.getPlan(months);
+    let plan = model.getPlan(months);
+    try {
+      const dynamicPlans = await mobileConfig.getSubscriptionPlans();
+      const found = dynamicPlans.find((p) => Number(p.duration_months) === months);
+      if (found) plan = { name: found.plan_name, amount: Number(found.amount) };
+    } catch {
+      // fallback ke model.getPlan(months)
+    }
     if (!plan) {
       return res.status(400).json({ success: false, message: 'Durasi paket tidak valid' });
     }

@@ -8,7 +8,9 @@
 const pool = require('../config/database');
 
 const AUDIENCE = {
+  info: { column: 'info', defaultOn: 1 },
   reminder: { column: 'reminder', defaultOn: 0 },
+  promo: { column: 'promo', defaultOn: 1 },
   online_class: { column: 'online_class', defaultOn: 1 },
 };
 

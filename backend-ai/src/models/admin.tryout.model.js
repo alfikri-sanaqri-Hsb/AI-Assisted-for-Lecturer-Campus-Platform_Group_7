@@ -3,6 +3,8 @@ const pool = require('../config/database');
 async function listTryouts() {
   const [rows] = await pool.query(
     `SELECT t.id, t.title, t.description, t.duration_minutes, t.is_published,
+            COALESCE(t.is_premium, 0) AS is_premium,
+            t.start_date, t.end_date, t.ranking_cutoff_at,
             t.status, t.review_note, t.author_id, t.withdrawal_requested, t.withdrawal_reason,
             t.created_at, t.updated_at,
             COALESCE(p.full_name, u.email, 'Admin') AS author_name,
@@ -17,29 +19,31 @@ async function listTryouts() {
   return rows;
 }
 
-async function createTryout({ title, description, duration_minutes, is_published }) {
+async function createTryout({ title, description, duration_minutes, is_published, is_premium, start_date, end_date, ranking_cutoff_at }) {
   const dur = Number(duration_minutes || 0);
   const [r] = await pool.query(
-    'INSERT INTO tryouts (title, description, duration_minutes, is_published) VALUES (?, ?, ?, ?)',
-    [title, description || null, Number.isFinite(dur) ? dur : 0, is_published ? 1 : 0]
+    'INSERT INTO tryouts (title, description, duration_minutes, is_published, is_premium, start_date, end_date, ranking_cutoff_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      title, description || null, Number.isFinite(dur) ? dur : 0,
+      is_published ? 1 : 0, is_premium ? 1 : 0,
+      start_date || null, end_date || null, ranking_cutoff_at || null,
+    ]
   );
   return r.insertId;
 }
 
-async function updateTryout(id, { title, description, duration_minutes, is_published }) {
+async function updateTryout(id, { title, description, duration_minutes, is_published, is_premium, start_date, end_date, ranking_cutoff_at }) {
   const dur = Number(duration_minutes || 0);
   const safeDur = Number.isFinite(dur) ? dur : 0;
-  if (is_published === undefined) {
-    const [r] = await pool.query(
-      'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ? WHERE id = ?',
-      [title, description || null, safeDur, id]
-    );
-    return r.affectedRows;
-  }
-  const [r] = await pool.query(
-    'UPDATE tryouts SET title = ?, description = ?, duration_minutes = ?, is_published = ? WHERE id = ?',
-    [title, description || null, safeDur, is_published ? 1 : 0, id]
-  );
+  const sets = ['title = ?', 'description = ?', 'duration_minutes = ?'];
+  const params = [title, description || null, safeDur];
+  if (is_published !== undefined) { sets.push('is_published = ?'); params.push(is_published ? 1 : 0); }
+  if (is_premium !== undefined) { sets.push('is_premium = ?'); params.push(is_premium ? 1 : 0); }
+  if (start_date !== undefined) { sets.push('start_date = ?'); params.push(start_date || null); }
+  if (end_date !== undefined) { sets.push('end_date = ?'); params.push(end_date || null); }
+  if (ranking_cutoff_at !== undefined) { sets.push('ranking_cutoff_at = ?'); params.push(ranking_cutoff_at || null); }
+  params.push(id);
+  const [r] = await pool.query(`UPDATE tryouts SET ${sets.join(', ')} WHERE id = ?`, params);
   return r.affectedRows;
 }
 

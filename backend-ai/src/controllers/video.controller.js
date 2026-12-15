@@ -1,8 +1,18 @@
 const pool = require('../config/database');
 const videoModel = require('../models/video.model');
+const userModel = require('../models/user.model');
 const { recordActivity } = require('../models/progress.model');
 const { toWibDate } = require('../utils/streak');
 const { parseVideoUrl } = require('../utils/videoEmbed');
+
+async function isUserPremium(userId) {
+  try {
+    const u = await userModel.findUserById(userId);
+    return Boolean(u && u.is_premium);
+  } catch {
+    return false;
+  }
+}
 
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
@@ -12,18 +22,23 @@ function getPublicOrigin(req) {
   return host ? `${proto}://${host}` : null;
 }
 
-function formatVideo(v, req) {
+function formatVideo(v, req, userIsPremium = false) {
   const parsed = parseVideoUrl(v.url);
   const origin = req ? getPublicOrigin(req) : null;
   const playerUrl = parsed.platform === 'youtube' && parsed.video_id && origin
     ? `${origin}/api/videos/embed/${parsed.video_id}`
     : parsed.embed_url;
+  const isPremiumContent = Boolean(v.is_premium);
   return {
     id: Number(v.id),
     subject: v.subject,
     title: v.title,
+    description: v.description || null,
     url: v.url,
     duration_minutes: Number(v.duration_minutes || 0),
+    is_premium: isPremiumContent,
+    access_level: isPremiumContent ? 'premium' : 'free',
+    is_locked: isPremiumContent && !userIsPremium,
     watched_today: Boolean(v.watched_today),
     ...parsed,
     player_url: playerUrl,
@@ -72,12 +87,15 @@ function renderYouTubeEmbed(req, res) {
 async function getVideos(req, res, next) {
   try {
     const subject = req.query.subject ? String(req.query.subject).trim() : null;
-    const rows = await videoModel.getVideos(req.user.id, subject, toWibDate());
+    const [rows, premium] = await Promise.all([
+      videoModel.getVideos(req.user.id, subject, toWibDate()),
+      isUserPremium(req.user.id),
+    ]);
 
     return res.json({
       success: true,
       message: 'Daftar video',
-      data: rows.map((v) => formatVideo(v, req)),
+      data: rows.map((v) => formatVideo(v, req, premium)),
     });
   } catch (err) {
     next(err);
@@ -91,14 +109,24 @@ async function getVideoDetail(req, res, next) {
     if (!Number.isInteger(videoId) || videoId <= 0) {
       return res.status(400).json({ success: false, message: 'ID video tidak valid' });
     }
-    const video = await videoModel.findPublishedVideo(videoId);
+    const [video, premium] = await Promise.all([
+      videoModel.findPublishedVideo(videoId),
+      isUserPremium(req.user.id),
+    ]);
     if (!video) {
       return res.status(404).json({ success: false, message: 'Video tidak ditemukan' });
+    }
+    if (video.is_premium && !premium) {
+      return res.status(403).json({
+        success: false,
+        code: 'PREMIUM_REQUIRED',
+        message: 'Video ini khusus pengguna Premium. Upgrade akunmu untuk membuka akses.',
+      });
     }
     return res.json({
       success: true,
       message: 'Detail video',
-      data: formatVideo(video, req),
+      data: formatVideo(video, req, premium),
     });
   } catch (err) {
     next(err);
@@ -113,9 +141,19 @@ async function watchVideo(req, res, next) {
       return res.status(400).json({ success: false, message: 'ID video tidak valid' });
     }
 
-    const video = await videoModel.findPublishedVideo(videoId);
+    const [video, premium] = await Promise.all([
+      videoModel.findPublishedVideo(videoId),
+      isUserPremium(req.user.id),
+    ]);
     if (!video) {
       return res.status(404).json({ success: false, message: 'Video tidak ditemukan' });
+    }
+    if (video.is_premium && !premium) {
+      return res.status(403).json({
+        success: false,
+        code: 'PREMIUM_REQUIRED',
+        message: 'Video ini khusus pengguna Premium. Upgrade akunmu untuk membuka akses.',
+      });
     }
 
     const today = toWibDate();

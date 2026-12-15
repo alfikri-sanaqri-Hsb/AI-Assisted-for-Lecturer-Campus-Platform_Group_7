@@ -9,7 +9,19 @@ const PLANS = {
   6: { name: 'Sahabat Premium 6 Bulan', amount: 299000 },
 };
 
-const PAYMENT_METHODS = ['qris', 'kartu_debit_kredit'];
+const PAYMENT_METHODS = [
+  'qris',
+  'kartu_debit_kredit',
+  'virtual_account',
+  'bank_transfer',
+  'va',
+  'bca_va',
+  'bni_va',
+  'bri_va',
+  'mandiri_va',
+  'permata_va',
+  'cimb_va',
+];
 
 function getPlans() {
   return Object.entries(PLANS).map(([months, p]) => ({

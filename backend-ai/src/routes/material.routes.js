@@ -8,6 +8,7 @@ const router = express.Router();
 router.use(authMiddleware, requireRole('student'));
 
 router.get('/', materialController.getMaterials);
+router.get('/recommended', materialController.getRecommendedMaterials);
 router.get('/:id', materialController.getMaterialById);
 router.post('/:id/complete', materialController.completeMaterial);
 

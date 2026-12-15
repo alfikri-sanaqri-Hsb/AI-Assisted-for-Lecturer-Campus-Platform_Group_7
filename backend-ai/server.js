@@ -95,6 +95,16 @@ app.use('/api/panel/mentor', mentorPanelRoutes);
 app.use('/api/proctor', proctorRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/flashcards', flashcardRoutes);
+app.use('/api/notes', require('./src/routes/note.routes'));
+app.use('/api/zoom', require('./src/routes/zoom.routes'));
+app.get('/api/banners', require('./src/controllers/admin.mobile.controller').listPublicBanners);
+app.get('/api/testimonials', require('./src/controllers/admin.mobile.controller').listPublicTestimonials);
+app.get(
+  '/api/live-classes',
+  require('./src/middleware/auth.middleware'),
+  require('./src/middleware/role.middleware')('student'),
+  require('./src/controllers/mentor.controller').getLiveSessions
+);
 
 
 // 4. 404: jika tidak ada route yang cocok

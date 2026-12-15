@@ -16,7 +16,7 @@ const CATEGORIES = [
   'Berpeluang Lulus Tinggi',
   'Berpeluang Lulus',
   'Kurang Aman',
-  'Tidak Lulus / Kurang Aman',
+  'Tidak Lulus',
 ];
 
 const round2 = (n) => Math.round(n * 100) / 100;

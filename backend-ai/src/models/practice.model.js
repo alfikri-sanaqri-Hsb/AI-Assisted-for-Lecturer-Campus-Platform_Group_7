@@ -4,10 +4,13 @@ const { normalizeSubjectName } = require('../utils/utbkSubtests');
 // Soal acak untuk latihan. Kunci jawaban tidak diambil di sini.
 // Latihan HANYA memakai bank soal (tryout_id NULL). Soal milik tryout tidak muncul di latihan.
 // Latihan tidak punya timer: hanya tryout yang memakai waktu per subtes.
-async function getPracticeQuestions(subject, limit) {
+async function getPracticeQuestions(subject, limit, isPremiumUser = true) {
   const params = [];
   // Hanya soal yang sudah diterbitkan (published) dan bukan milik tryout yang boleh dilihat siswa
   let where = "WHERE q.status = 'published' AND q.tryout_id IS NULL";
+  if (!isPremiumUser) {
+    where += ' AND COALESCE(q.is_premium, 0) = 0';
+  }
   if (subject) {
     const normalized = normalizeSubjectName(subject);
     if (normalized !== subject) {
@@ -22,7 +25,7 @@ async function getPracticeQuestions(subject, limit) {
 
   const [rows] = await pool.query(
     `SELECT q.id, q.subject, q.question_type, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-            q.option_e, q.image_url
+            q.option_e, q.image_url, COALESCE(q.is_premium, 0) AS is_premium
      FROM questions q
      ${where}
      ORDER BY RAND()

@@ -6,6 +6,8 @@ const { parseListQuery, buildMeta } = require('../utils/listQuery');
 const { parseMaterialBody, parseVideoBody } = require('../utils/contentInput');
 const { STATUSES, transition } = require('../utils/contentStatus');
 const { normalizeSubjectName } = require('../utils/utbkSubtests');
+const { sendCategoryNotification } = require('./admin.mobile.controller');
+const { logAdminAction } = require('../utils/auditLog');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -53,6 +55,13 @@ const createMaterial = handler(async (req, res) => {
   const status = v.oneOf(rawStatus, 'status', ['draft', 'published']) || 'published';
   const id = await model.createMaterial(d, { status, isPublished: status === 'published' ? 1 : 0, authorId: req.user.id });
   const row = await model.getMaterial(id);
+  if (status === 'published') {
+    sendCategoryNotification('info', {
+      title: `Materi baru: ${d.subject}`,
+      body: `${d.title} sekarang sudah tersedia untuk dipelajari!`,
+      data: { type: 'new_material', material_id: String(id) },
+    }).catch(() => {});
+  }
   res.status(201).json({ success: true, message: 'Materi dibuat', data: row || { id, status } });
 });
 
@@ -76,16 +85,30 @@ const deleteMaterial = handler(async (req, res) => {
 const reviewMaterial = handler(async (req, res) => {
   const decision = v.oneOf(req.body.decision, 'decision', ['approve', 'reject'], { required: true });
   const m = await applyAction(v.id(req.params.id), decision, req.body.review_note);
+  await logAdminAction(
+    req,
+    decision === 'approve' ? 'Setujui materi' : 'Tolak materi',
+    'MATERIAL',
+    m.id,
+    m.title
+  ).catch(() => {});
   res.json({ success: true, message: decision === 'approve' ? 'Materi disetujui' : 'Materi dikembalikan ke mentor', data: m });
 });
 
 const publishMaterial = handler(async (req, res) => {
   const m = await applyAction(v.id(req.params.id), 'publish');
+  await logAdminAction(req, 'Terbitkan materi', 'MATERIAL', m.id, m.title).catch(() => {});
+  sendCategoryNotification('info', {
+    title: `Materi baru: ${m.subject}`,
+    body: `${m.title} sekarang sudah tersedia untuk dipelajari!`,
+    data: { type: 'new_material', material_id: String(m.id) },
+  }).catch(() => {});
   res.json({ success: true, message: 'Materi diterbitkan', data: m });
 });
 
 const unpublishMaterial = handler(async (req, res) => {
   const m = await applyAction(v.id(req.params.id), 'unpublish');
+  await logAdminAction(req, 'Tarik materi ke draft', 'MATERIAL', m.id, m.title).catch(() => {});
   res.json({ success: true, message: 'Materi ditarik dari siswa (kembali ke draft)', data: m });
 });
 
@@ -102,7 +125,7 @@ const listVideos = handler(async (req, res) => {
 });
 
 const createVideo = handler(async (req, res) => {
-  const id = await model.createVideo(parseVideoBody(req.body));
+  const id = await model.createVideo(parseVideoBody(req.body), req.user && req.user.id);
   res.status(201).json({ success: true, message: 'Video ditambahkan', data: { id } });
 });
 
@@ -118,9 +141,38 @@ const deleteVideo = handler(async (req, res) => {
   res.json({ success: true, message: 'Video dihapus', data: { id } });
 });
 
+const listMentorVideos = handler(async (req, res) => {
+  const f = parseListQuery(req.query, model.VIDEO_SORT, { urut: 'urutan', arah: 'asc' });
+  const filter = {
+    subject: v.str(req.query.subject, 'subject', { max: 100 }) || undefined,
+    published: req.query.terbit === undefined ? undefined : v.bool(req.query.terbit, 'terbit'),
+    authorId: req.user.id,
+  };
+  const { rows, total } = await model.listVideos(f, filter);
+  res.json({ success: true, message: 'Daftar video saya', data: rows, meta: buildMeta(f, total) });
+});
+
+const createMentorVideo = handler(async (req, res) => {
+  const id = await model.createVideo(parseVideoBody(req.body), req.user.id);
+  res.status(201).json({ success: true, message: 'Video ditambahkan', data: { id } });
+});
+
+const updateMentorVideo = handler(async (req, res) => {
+  const id = v.id(req.params.id);
+  if (!(await model.updateVideo(id, parseVideoBody(req.body), req.user.id))) throw notFound('Video');
+  res.json({ success: true, message: 'Video diperbarui', data: { id } });
+});
+
+const deleteMentorVideo = handler(async (req, res) => {
+  const id = v.id(req.params.id);
+  if (!(await model.deleteVideo(id, req.user.id))) throw notFound('Video');
+  res.json({ success: true, message: 'Video dihapus', data: { id } });
+});
+
 module.exports = {
   applyAction,
   listMaterials, listContentReview, getMaterial, createMaterial, updateMaterial, deleteMaterial,
   reviewMaterial, publishMaterial, unpublishMaterial,
   listVideos, createVideo, updateVideo, deleteVideo,
+  listMentorVideos, createMentorVideo, updateMentorVideo, deleteMentorVideo,
 };

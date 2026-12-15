@@ -57,11 +57,21 @@ async function updateTryout(req, res, next) {
         return res.status(409).json({ success: false, message: `Tryout belum bisa diterbitkan: ${problems.join('; ')}` });
       }
     }
+    const isPremium =
+      req.body.access_level !== undefined
+        ? String(req.body.access_level).toLowerCase() === 'premium'
+        : req.body.is_premium !== undefined
+          ? Boolean(req.body.is_premium)
+          : undefined;
     await model.updateTryout(id, {
       title,
       description,
       duration_minutes: dur,
       is_published: req.body.is_published,
+      is_premium: isPremium,
+      start_date: req.body.start_date,
+      end_date: req.body.end_date,
+      ranking_cutoff_at: req.body.ranking_cutoff_at,
     });
     const detail = await webModel.getTryoutDetail(id);
     return res.json({ success: true, message: 'Tryout diperbarui', data: detail || { id } });

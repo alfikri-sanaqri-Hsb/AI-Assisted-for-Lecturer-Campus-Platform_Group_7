@@ -48,7 +48,8 @@ Acuan tunggal (single source of truth) untuk integrasi **Mobile (Flutter)** dan 
 | Method | Endpoint | Keterangan |
 |---|---|---|
 | `GET` | `/api/materials` | Daftar materi terbit (`?subject=...`) |
-| `GET` | `/api/materials/:id` | Detail materi lengkap (termasuk `content` & `file_url`) |
+| `GET` | `/api/materials/recommended` | Rekomendasi topik/materi (`?limit=6`): user lama → materi dari subtes terlemah (akurasi terendah / salah terbanyak); user baru → materi dasar pemula (`mode: "personalized" \| "beginner"`) |
+| `GET` | `/api/materials/:id` | Detail materi lengkap (termasuk `content`, `image_url`, & `file_url`) |
 | `POST` | `/api/materials/:id/complete` | Tandai materi selesai dibaca (mencatat streak) |
 | `GET` | `/api/videos` | Daftar video materi terbit (`?subject=...`), dilengkapi metadata embed & thumbnail |
 | `GET` | `/api/videos/:id` | Detail 1 video materi beserta metadata embed & thumbnail |
@@ -143,7 +144,31 @@ Berdasarkan selisih `diff = skor_siswa - rata_rata_target`:
 
 ---
 
-## 7. Daftar Dokumentasi di `backend-ai/docs/`
+## 7. Endpoint Admin untuk Konten Mobile & Broadcast Notifikasi (Role: `admin`)
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/analytics` | Analitik dashboard admin (`?days=30` atau `?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD`): mengembalikan `registrations` (tren harian Siswa vs Mentor), `content_distribution` (Draft, Menunggu Verifikasi, Disetujui, Terbit, Ditolak — gabungan & per tipe), `learning_activity` (total & tren harian tryout, materi selesai, **latihan soal**, video ditonton, siswa aktif), serta `mentor_performance`. |
+| `GET` | `/api/admin/students` | Daftar siswa dengan pencarian real-time (`?cari=`), filter status (`?status=active\|inactive`), filter premium (`?is_premium=1\|0`), pengurutan (`?urut=terbaru\|nama\|email\|tryout\|skor&arah=asc\|desc`), dan paginasi (`?halaman=&per_halaman=`). |
+| `GET` / `PUT` | `/api/admin/promo` | Kelola banner promo/iklan di Home Mobile (`title`, `headline`, `price`, `discount_code`, `features[]`, `is_active`, opsional `send_notification: true` untuk langsung broadcast notif `promo`) |
+| `GET` | `/api/banners` | **Publik (Mobile Home)** — Daftar banner promo gambar berstatus `is_active = true`, terurut sesuai `sort_order` |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/banners` | CRUD banner promo Home Mobile (`title`, `image_url`, `link_url`, `sort_order`, `is_active`). Upload gambar lewat `POST /api/uploads?purpose=banner`. |
+| `GET` | `/api/admin/orders` | Riwayat transaksi langganan Midtrans (`?status=pending\|paid\|failed&cari=&halaman=&per_halaman=`) |
+| `POST` | `/api/admin/orders/:id/activate` | Aktivasi manual / tandai lunas pesanan `pending` (backup operasional bila webhook Midtrans tertunda; otomatis mengaktifkan `is_premium` siswa) |
+| `GET` / `PUT` | `/api/admin/subscription-plans` | Kelola daftar & harga paket langganan siswa (`{ plans: [{ duration_months, plan_name, amount, description }] }`), otomatis dipakai di `/api/subscriptions/plans` & `/checkout` |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/testimonials` | CRUD testimoni alumni yang tampil di Home Mobile |
+| `POST` | `/api/admin/notifications/broadcast` | Kirim push notification FCM ke kategori `info` \| `promo` \| `reminder` \| `online_class` (`{ category, title, body }`) |
+| `GET` / `POST` / `PUT` | `/api/admin/schedules` | Kelola jadwal & live class; mendukung `meet_url` (alias `meeting_url`) untuk Zoom dan `recording_url` (YouTube) yang otomatis mengembalikan `recording_embed` di `/api/home` |
+| `GET` / `POST` / `PUT` | `/api/admin/mentors` | Kelola data mentor termasuk `group_url` (Link WhatsApp `https://wa.me/...` atau grup konsultasi) yang tampil di fitur Konsul Mentor mobile |
+
+### Sistem XP & Level Siswa (`level_info` di `/api/home` & `/api/progress/*`)
+- **Sumber XP:** `+10 XP` / soal benar, `+25 XP` / materi selesai, `+15 XP` / video ditonton, `+50 XP` / tryout selesai, `+10 XP` × hari streak aktif.
+- **Ambang Naik Level:** `200 XP` per level (dapat diubah via env `XP_PER_LEVEL`).
+
+## 8. Aturan Pengembangan & Git Workflow
+- **Dilarang langsung `git push` ke GitHub tanpa konfirmasi eksplisit dari pemilik repo/user.** Setiap perubahan kode atau dokumentasi cukup disimpan & diverifikasi di lokal terlebih dahulu, lalu menunggu persetujuan sebelum di-commit/push.
+
+## 9. Daftar Dokumentasi di `backend-ai/docs/`
 - `API.md` — Kontrak API utama (dokumen ini)
 - `ARSITEKTUR_DATABASE.md` — Penjelasan lengkap 35 tabel, kolom, dan relasi database MySQL
 - `KONFIRMASI_INTEGRASI_FRONTEND.md` — Kontrak lengkap Panel Web Admin & Mentor

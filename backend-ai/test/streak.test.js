@@ -112,3 +112,26 @@ test('pengingat streak: kirim FCM pada jam 21:00 (3h) dan klaim anti-duplikat', 
   assert.equal(r2.sent, 0);
   assert.equal(sentMessages.length, 1);
 });
+
+
+test('streak: weekly_days (Sen-Min), 1-2x merah belum reset current_streak, 3x merah reset ke 0', () => {
+  // 2026-12-16 adalah Rabu; aktif Senin 14 Des, bolong Selasa 15 Des (1x merah)
+  const oneMiss = analyzeStreak(['2026-12-13', '2026-12-14'], { now: wib('2026-12-16', '10:00') });
+  assert.equal(oneMiss.current_streak, 2);
+  assert.equal(oneMiss.missed_days_count, 1);
+  assert.equal(oneMiss.max_missed_before_reset, 3);
+  assert.equal(oneMiss.is_broken, false);
+  assert.equal(oneMiss.weekly_days.length, 7);
+  assert.deepEqual(oneMiss.weekly_days.slice(0, 3), [
+    { day: 'Sen', date: '2026-12-14', status: 'completed' },
+    { day: 'Sel', date: '2026-12-15', status: 'missed' },
+    { day: 'Rab', date: '2026-12-16', status: 'pending' },
+  ]);
+
+  // 2026-12-18 adalah Jumat; terakhir aktif Senin 14 Des -> bolong Sel, Rab, Kam (3x merah) -> reset ke 0
+  const threeMiss = analyzeStreak(['2026-12-13', '2026-12-14'], { now: wib('2026-12-18', '10:00') });
+  assert.equal(threeMiss.current_streak, 0);
+  assert.equal(threeMiss.missed_days_count, 3);
+  assert.equal(threeMiss.is_broken, true);
+  assert.equal(threeMiss.status, 'broken');
+});

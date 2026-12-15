@@ -69,10 +69,25 @@ async function createSnapTransaction({ order, customer }) {
   if (customer && customer.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customer.email).trim())) {
     customerDetails.email = String(customer.email).trim();
   }
+  const VA_CHANNELS = ['bca_va', 'bni_va', 'bri_va', 'echannel', 'permata_va', 'cimb_va', 'other_va'];
+  const ENABLED_MAP = {
+    virtual_account: VA_CHANNELS,
+    bank_transfer: VA_CHANNELS,
+    va: VA_CHANNELS,
+    bca_va: ['bca_va'],
+    bni_va: ['bni_va'],
+    bri_va: ['bri_va'],
+    mandiri_va: ['echannel'],
+    permata_va: ['permata_va'],
+    cimb_va: ['cimb_va'],
+  };
+  const enabledPayments = ENABLED_MAP[String(order.payment_method || '').toLowerCase()];
+
   const body = {
     transaction_details: { order_id: toGatewayOrderId(order.id), gross_amount: amount },
     item_details: [{ id: `premium-${order.duration_months}`, price: amount, quantity: 1, name: String(order.plan_name).slice(0, 50) }],
     customer_details: customerDetails,
+    ...(enabledPayments ? { enabled_payments: enabledPayments } : {}),
   };
   const json = await callMidtrans(snapUrl(), { method: 'POST', body: JSON.stringify(body) });
   if (!json || !json.token || !json.redirect_url) {

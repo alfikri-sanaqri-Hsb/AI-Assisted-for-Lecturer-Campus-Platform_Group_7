@@ -424,6 +424,7 @@ CREATE TABLE IF NOT EXISTS schedules (
   mentor_id        INT          NULL,
   platform         VARCHAR(30)  NULL,
   meet_url         VARCHAR(255) NULL,
+  recording_url    VARCHAR(255) NULL,
   status           ENUM('Terjadwal','Berlangsung','Selesai','Dibatalkan') NOT NULL DEFAULT 'Terjadwal',
   student_ids      JSON         NULL,
   notes            TEXT         NULL,
@@ -446,12 +447,15 @@ CREATE TABLE IF NOT EXISTS schedules (
 
 -- 19. testimonials: testimoni alumni di halaman home
 CREATE TABLE IF NOT EXISTS testimonials (
-  id           INT AUTO_INCREMENT PRIMARY KEY,
-  name         VARCHAR(100) NOT NULL,
-  university   VARCHAR(150) NULL,
-  message      TEXT         NULL,
-  is_published TINYINT(1)   NOT NULL DEFAULT 0,
-  sort_order   INT          NOT NULL DEFAULT 0,
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  name            VARCHAR(100) NOT NULL,
+  university      VARCHAR(150) NULL,
+  major           VARCHAR(150) NULL,
+  graduation_year SMALLINT     NULL,
+  message         TEXT         NULL,
+  avatar_url      VARCHAR(500) NULL,
+  is_published    TINYINT(1)   NOT NULL DEFAULT 0,
+  sort_order      INT          NOT NULL DEFAULT 0,
 
   INDEX idx_published (is_published)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -592,6 +596,19 @@ CREATE TABLE IF NOT EXISTS password_resets (
 
   INDEX idx_email   (email),
   INDEX idx_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 28. user_study_notes: catatan belajar pribadi siswa (layar Catatan Belajar Mobile)
+CREATE TABLE IF NOT EXISTS user_study_notes (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT          NOT NULL,
+  title      VARCHAR(150) NULL,
+  content    TEXT         NOT NULL,
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  INDEX idx_user_study_notes_user (user_id, updated_at),
+  CONSTRAINT fk_user_study_notes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

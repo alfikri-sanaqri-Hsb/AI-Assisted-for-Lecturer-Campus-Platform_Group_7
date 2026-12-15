@@ -105,6 +105,7 @@ const updateMentorPermissions = handler(async (req, res) => {
   const src = req.body.permissions !== undefined ? req.body.permissions : req.body;
   const current = await model.getMentorFull(id);
   if (!current) throw notFound('Mentor');
+  const rawManageVideos = src.canManageVideos !== undefined ? src.canManageVideos : src.can_manage_videos;
   const next = {
     canCreateMaterials: src.canCreateMaterials !== undefined
       ? v.bool(src.canCreateMaterials, 'canCreateMaterials') : current.permissions.canCreateMaterials,
@@ -112,6 +113,8 @@ const updateMentorPermissions = handler(async (req, res) => {
       ? v.bool(src.canCreateQuestions, 'canCreateQuestions') : current.permissions.canCreateQuestions,
     canCreateTryouts: src.canCreateTryouts !== undefined
       ? v.bool(src.canCreateTryouts, 'canCreateTryouts') : current.permissions.canCreateTryouts,
+    canManageVideos: rawManageVideos !== undefined
+      ? v.bool(rawManageVideos, 'canManageVideos') : Boolean(current.permissions.canManageVideos),
     canDirectPublish: src.canDirectPublish !== undefined
       ? v.bool(src.canDirectPublish, 'canDirectPublish') : current.permissions.canDirectPublish,
   };
@@ -120,6 +123,7 @@ const updateMentorPermissions = handler(async (req, res) => {
     canCreateMaterials: next.canCreateMaterials === 1 || next.canCreateMaterials === true,
     canCreateQuestions: next.canCreateQuestions === 1 || next.canCreateQuestions === true,
     canCreateTryouts: next.canCreateTryouts === 1 || next.canCreateTryouts === true,
+    canManageVideos: next.canManageVideos === 1 || next.canManageVideos === true,
     canDirectPublish: next.canDirectPublish === 1 || next.canDirectPublish === true,
   };
   await model.setMentorPermissions(id, asBool);
@@ -483,7 +487,8 @@ function parseScheduleBody(body = {}) {
     ends_at: endsAt,
     mentor_id: body.mentor_id === undefined ? null : v.int(body.mentor_id, 'mentor_id', { min: 1 }),
     platform: v.oneOf(body.platform, 'platform', ['Zoom', 'Google Meet', 'Aplikasi Internal']) || 'Zoom',
-    meet_url: v.url(body.meet_url, 'meet_url'),
+    meet_url: v.url(body.meet_url ?? body.meeting_url, 'meet_url'),
+    recording_url: v.url(body.recording_url, 'recording_url'),
     status: v.oneOf(body.status, 'status', SCHEDULE_STATUSES) || 'Terjadwal',
     student_ids: studentIds,
     notes: v.str(body.notes, 'notes', { max: 5000 }),

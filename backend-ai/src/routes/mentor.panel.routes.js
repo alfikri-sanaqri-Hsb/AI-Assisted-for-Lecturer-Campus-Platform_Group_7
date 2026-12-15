@@ -4,6 +4,7 @@ const requireRole = require('../middleware/role.middleware');
 const panel = require('../controllers/mentor.panel.controller');
 const questions = require('../controllers/mentor.question.controller');
 const extra = require('../controllers/mentor.panel.extra.controller');
+const content = require('../controllers/admin.content.controller');
 
 const router = express.Router();
 
@@ -36,5 +37,11 @@ router.delete('/tryouts/:id', extra.deleteTryout);
 router.get('/schedules', extra.listSchedules);
 router.get('/profile', extra.getProfile);
 router.put('/profile', extra.updateProfile);
+
+// Video pembelajaran milik mentor
+router.get('/videos', content.listMentorVideos);
+router.post('/videos', content.createMentorVideo);
+router.put('/videos/:id', content.updateMentorVideo);
+router.delete('/videos/:id', content.deleteMentorVideo);
 
 module.exports = router;

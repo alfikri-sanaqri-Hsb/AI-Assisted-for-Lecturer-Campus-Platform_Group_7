@@ -1,5 +1,16 @@
 const tryoutModel = require('../models/tryout.model');
+const userModel = require('../models/user.model');
 const ptnEstimateService = require('../services/ptnEstimate.service');
+
+async function isUserPremium(userId) {
+  if (!userId) return false;
+  try {
+    const u = await userModel.findUserById(userId);
+    return Boolean(u && u.is_premium);
+  } catch {
+    return false;
+  }
+}
 const { parseShortAnswers } = require('../utils/grading');
 const { resolveSubtestMeta } = require('../utils/utbkSubtests');
 
@@ -12,6 +23,9 @@ function buildReview(rows, isPremium) {
     const isShort = r.question_type === 'short_answer';
     const options = isShort ? null : { A: r.option_a, B: r.option_b, C: r.option_c, D: r.option_d };
     if (options && r.option_e) options.E = r.option_e;
+    const shortAns = isShort ? parseShortAnswers(r.short_answers) : [];
+    const shortAnswerText = shortAns.length > 0 ? shortAns.join(' / ') : null;
+    const correctOptionText = !isShort && options && r.correct_option ? options[r.correct_option] || null : null;
     const meta = resolveSubtestMeta({
       subtestId: r.subtest_id,
       subtestName: r.subtest_name,
@@ -29,8 +43,11 @@ function buildReview(rows, isPremium) {
       answer_text: r.answer_text || null,
       is_correct: Boolean(r.is_correct),
       answer_key_locked: !unlocked,
-      correct_option: unlocked && !isShort ? r.correct_option : null,
-      correct_answers: unlocked && isShort ? parseShortAnswers(r.short_answers) : null,
+      correct_option: unlocked ? (isShort ? shortAnswerText : r.correct_option) : null,
+      correct_answer: unlocked ? (isShort ? shortAnswerText : r.correct_option) : null,
+      correct_answer_text: unlocked ? (isShort ? shortAnswerText : correctOptionText) : null,
+      correct_answers: unlocked && isShort ? shortAns : null,
+      short_answers: unlocked && isShort ? shortAns : null,
     };
   });
 }
@@ -108,6 +125,8 @@ function formatResult(result, ptnEstimate = null) {
     correct_count: Number(attempt.correct_count || 0),
     total_questions: Number(attempt.total_questions || 0),
     submitted_at: attempt.submitted_at,
+    is_ranked: attempt.is_ranked === undefined ? true : Boolean(attempt.is_ranked),
+    violation_count: Number(attempt.violation_count || 0),
     free_answer_key_limit: FREE_KEY_LIMIT,
     is_premium: Boolean(attempt.is_premium),
     subtests: buildSubtests(subtestRows, rows),
@@ -118,7 +137,8 @@ function formatResult(result, ptnEstimate = null) {
 
 async function getTryouts(req, res, next) {
   try {
-    const data = await tryoutModel.getTryouts(req.user && req.user.id);
+    const premium = await isUserPremium(req.user && req.user.id);
+    const data = await tryoutModel.getTryouts(req.user && req.user.id, premium);
     return res.json({ success: true, message: 'Daftar tryout', data });
   } catch (err) {
     next(err);
@@ -148,6 +168,16 @@ async function registerTryout(req, res, next) {
         return res.status(400).json({ success: false, message: 'target_program_id tidak valid' });
       }
       targetProgramId = tid;
+    }
+    if (await tryoutModel.isTryoutPremium(tryoutId)) {
+      const premium = await isUserPremium(req.user && req.user.id);
+      if (!premium) {
+        return res.status(403).json({
+          success: false,
+          code: 'PREMIUM_REQUIRED',
+          message: 'Tryout ini khusus pengguna Premium. Upgrade akunmu untuk mendaftar.',
+        });
+      }
     }
     const data = await tryoutModel.registerTryout(req.user.id, tryoutId, targetProgramId);
     if (!data) {
@@ -206,6 +236,16 @@ async function getTryoutQuestions(req, res, next) {
       subtestId = Number(req.query.subtest_id);
       if (!Number.isInteger(subtestId) || subtestId <= 0) {
         return res.status(400).json({ success: false, message: 'subtest_id tidak valid' });
+      }
+    }
+    if (await tryoutModel.isTryoutPremium(tryoutId)) {
+      const premium = await isUserPremium(req.user && req.user.id);
+      if (!premium) {
+        return res.status(403).json({
+          success: false,
+          code: 'PREMIUM_REQUIRED',
+          message: 'Tryout ini khusus pengguna Premium. Upgrade akunmu untuk mengerjakan.',
+        });
       }
     }
     const data = await tryoutModel.getQuestionsForTryout(tryoutId, subtestId);
@@ -280,6 +320,46 @@ async function getAttemptResult(req, res, next) {
   }
 }
 
+const VIOLATION_TYPES = ['NO_FACE', 'MULTIPLE_FACES', 'LOOKING_AWAY'];
+
+// POST /api/tryouts/attempts/:attemptId/violations
+async function recordAttemptViolation(req, res, next) {
+  try {
+    const attemptId = Number(req.params.attemptId);
+    if (!Number.isInteger(attemptId) || attemptId <= 0) {
+      return res.status(400).json({ success: false, message: 'ID attempt tidak valid' });
+    }
+    const rawType = String((req.body && req.body.violation_type) || '').trim().toUpperCase();
+    if (!VIOLATION_TYPES.includes(rawType)) {
+      return res.status(400).json({
+        success: false,
+        message: `violation_type harus salah satu dari: ${VIOLATION_TYPES.join(', ')}`,
+      });
+    }
+    const faceCount = req.body && req.body.face_count !== undefined ? Number(req.body.face_count) : 0;
+    if (!Number.isInteger(faceCount) || faceCount < 0 || faceCount > 50) {
+      return res.status(400).json({ success: false, message: 'face_count harus bilangan bulat >= 0' });
+    }
+    const timestamp = req.body && req.body.timestamp ? String(req.body.timestamp) : null;
+
+    const saved = await tryoutModel.recordViolation(req.user.id, attemptId, {
+      violation_type: rawType,
+      face_count: faceCount,
+      timestamp,
+    });
+    if (!saved) {
+      return res.status(404).json({ success: false, message: 'Attempt tryout tidak ditemukan' });
+    }
+    return res.status(201).json({
+      success: true,
+      message: 'Pelanggaran proctoring dicatat',
+      data: saved,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getTryouts,
   getMyTryouts,
@@ -289,4 +369,5 @@ module.exports = {
   getTryoutQuestions,
   submitTryout,
   getAttemptResult,
+  recordAttemptViolation,
 };

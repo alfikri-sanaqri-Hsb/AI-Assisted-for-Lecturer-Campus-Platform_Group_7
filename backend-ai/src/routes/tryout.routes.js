@@ -11,6 +11,7 @@ router.get('/', tryoutController.getTryouts);
 router.get('/my', tryoutController.getMyTryouts);
 router.get('/registered', tryoutController.getMyTryouts);
 router.get('/attempts/:attemptId', tryoutController.getAttemptResult);
+router.post('/attempts/:attemptId/violations', tryoutController.recordAttemptViolation);
 router.get('/:id', tryoutController.getTryoutDetail);
 router.post('/:id/register', tryoutController.registerTryout);
 router.delete('/:id/register', tryoutController.unregisterTryout);

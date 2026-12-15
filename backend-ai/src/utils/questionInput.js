@@ -69,6 +69,11 @@ function parseQuestionBody(body = {}) {
     // nomor soal; 0 / kosong = otomatis (nomor berikutnya di tryout yang sama)
     sort_order: v.int(body.sort_order !== undefined ? body.sort_order : body.number, 'sort_order', { min: 0, max: 100000 }),
   };
+  if (body.access_level !== undefined && body.access_level !== '') {
+    q.is_premium = String(body.access_level).trim().toLowerCase() === 'premium' ? 1 : 0;
+  } else if (body.is_premium !== undefined && body.is_premium !== null && body.is_premium !== '') {
+    q.is_premium = v.bool(body.is_premium, 'is_premium', 0);
+  }
 
   if (type === 'short_answer') {
     q.short_answers = readShortAnswers(body);

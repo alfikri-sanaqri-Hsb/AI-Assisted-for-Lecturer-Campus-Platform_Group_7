@@ -7,6 +7,27 @@
 
 const MONTHLY_RESTORE_LIMIT = Number(process.env.STREAK_MONTHLY_RESTORE_LIMIT) || 3;
 const MAX_RESTORE_MISSED_DAYS = Number(process.env.STREAK_MAX_RESTORE_MISSED_DAYS) || 2;
+const MAX_MISSED_BEFORE_RESET = 3;
+const DAY_LABELS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+// Bangun array Sen..Min untuk minggu WIB berjalan dengan status completed | missed | pending
+function buildWeeklyDays(activityDateSet, todayWib) {
+  const dt = new Date(`${todayWib}T00:00:00Z`);
+  // getUTCDay(): 0 = Minggu, 1 = Senin ... 6 = Sabtu -> geser agar Senin = 0 .. Minggu = 6
+  const mondayOffset = (dt.getUTCDay() + 6) % 7;
+  const monday = addDays(todayWib, -mondayOffset);
+
+  return DAY_LABELS_ID.map((day, idx) => {
+    const date = addDays(monday, idx);
+    let status = 'pending';
+    if (activityDateSet.has(date)) {
+      status = 'completed';
+    } else if (date < todayWib) {
+      status = 'missed';
+    }
+    return { day, date, status };
+  });
+}
 
 // Tanggal hari ini dalam WIB, format YYYY-MM-DD
 function toWibDate(date = new Date()) {
@@ -88,6 +109,8 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
   const month = today.slice(0, 7);
   const clock = getWibClock(now);
   const unique = Array.from(new Set(dates || [])).sort();
+  const dateSet = new Set(unique);
+  const weeklyDays = buildWeeklyDays(dateSet, today);
   const used = Number(restoresUsedThisMonth || 0);
   const remaining = Math.max(0, MONTHLY_RESTORE_LIMIT - used);
   const restoreQuota = {
@@ -100,6 +123,13 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
   if (unique.length === 0) {
     return {
       streak_days: 0,
+      current_streak: 0,
+      missed_days_count: 0,
+      max_missed_before_reset: MAX_MISSED_BEFORE_RESET,
+      is_broken: false,
+      streak_broken: false,
+      weekly_days: weeklyDays,
+      weekly_logs: weeklyDays,
       is_active_today: false,
       last_activity_date: null,
       status: 'inactive',
@@ -118,6 +148,13 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
   if (gap <= 0) {
     return {
       streak_days: runBeforeToday,
+      current_streak: runBeforeToday,
+      missed_days_count: 0,
+      max_missed_before_reset: MAX_MISSED_BEFORE_RESET,
+      is_broken: false,
+      streak_broken: false,
+      weekly_days: weeklyDays,
+      weekly_logs: weeklyDays,
       is_active_today: true,
       last_activity_date: last,
       status: 'safe',
@@ -132,6 +169,13 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
   if (gap === 1) {
     return {
       streak_days: runBeforeToday,
+      current_streak: runBeforeToday,
+      missed_days_count: 0,
+      max_missed_before_reset: MAX_MISSED_BEFORE_RESET,
+      is_broken: false,
+      streak_broken: false,
+      weekly_days: weeklyDays,
+      weekly_logs: weeklyDays,
       is_active_today: false,
       last_activity_date: last,
       status: 'at_risk',
@@ -143,9 +187,9 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
     };
   }
 
-  // gap >= 2 -> ada minimal 1 hari bolong sebelum hari ini
+  // gap >= 2 -> ada minimal 1 hari bolong (missed) sebelum hari ini
   const missedCount = gap - 1; // contoh: last 10 Des, today 12 Des -> gap 2 -> bolong 1 hari (11 Des)
-  if (missedCount <= MAX_RESTORE_MISSED_DAYS) {
+  if (missedCount < MAX_MISSED_BEFORE_RESET && missedCount <= MAX_RESTORE_MISSED_DAYS) {
     const missedDates = [];
     for (let d = 1; d <= missedCount; d++) {
       missedDates.push(addDays(last, d));
@@ -153,6 +197,13 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
     const canRestore = remaining > 0;
     return {
       streak_days: 0,
+      current_streak: runBeforeToday,
+      missed_days_count: missedCount,
+      max_missed_before_reset: MAX_MISSED_BEFORE_RESET,
+      is_broken: false,
+      streak_broken: false,
+      weekly_days: weeklyDays,
+      weekly_logs: weeklyDays,
       is_active_today: false,
       last_activity_date: last,
       status: canRestore ? 'restorable' : 'broken',
@@ -164,8 +215,16 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
     };
   }
 
+  // >= 3x merah (missed_days_count >= 3) -> streak hancur & reset ke 0
   return {
     streak_days: 0,
+    current_streak: 0,
+    missed_days_count: missedCount,
+    max_missed_before_reset: MAX_MISSED_BEFORE_RESET,
+    is_broken: true,
+    streak_broken: true,
+    weekly_days: weeklyDays,
+    weekly_logs: weeklyDays,
     is_active_today: false,
     last_activity_date: last,
     status: 'broken',
@@ -180,11 +239,13 @@ function analyzeStreak(dates, { now = new Date(), restoresUsedThisMonth = 0 } = 
 module.exports = {
   MONTHLY_RESTORE_LIMIT,
   MAX_RESTORE_MISSED_DAYS,
+  MAX_MISSED_BEFORE_RESET,
   toWibDate,
   getWibMonthKey,
   getWibClock,
   diffDays,
   addDays,
+  buildWeeklyDays,
   calculateStreak,
   analyzeStreak,
 };
