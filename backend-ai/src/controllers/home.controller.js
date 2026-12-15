@@ -5,57 +5,12 @@ const videoModel = require('../models/video.model');
 const mobileConfig = require('../models/mobileConfig.model');
 const { toWibDate, getWibMonthKey, analyzeStreak } = require('../utils/streak');
 const { calculateXpAndLevel } = require('../utils/level');
-const { parseVideoUrl } = require('../utils/videoEmbed');
-const { parseLiveMeetingUrl } = require('../utils/livePlatform');
-const { computeLiveStatus } = require('./mentor.controller');
+const { dedupeAndSortSessions } = require('./mentor.controller');
 const { resolveSubtestMeta } = require('../utils/utbkSubtests');
 
 const DAILY_QUESTION_TARGET = 10;
 const DAILY_VIDEO_TARGET = 3;
 const DAILY_MATERIAL_TARGET = 1;
-
-// Mengubah jadwal menjadi label seperti di desain: "Besok, 10:00 WIB" atau "Sisa 3 Hari Lagi"
-function formatSchedule(row, today) {
-  const startsAt = new Date(row.starts_at);
-  const startDate = toWibDate(startsAt);
-  const daysLeft = Math.round(
-    (new Date(startDate + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000
-  );
-  const time = startsAt
-    .toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })
-    .replace('.', ':');
-
-  let label;
-  if (daysLeft <= 0) label = `Hari ini, ${time} WIB`;
-  else if (daysLeft === 1) label = `Besok, ${time} WIB`;
-  else label = `Sisa ${daysLeft} Hari Lagi`;
-
-  const rec = row.recording_url ? parseVideoUrl(row.recording_url) : null;
-  const platformMeta = parseLiveMeetingUrl(row.meet_url);
-  const liveInfo = computeLiveStatus(startsAt, row.ends_at);
-  return {
-    id: Number(row.id),
-    type: row.type,
-    title: row.title,
-    starts_at: startsAt.toISOString(),
-    ends_at: row.ends_at ? new Date(row.ends_at).toISOString() : null,
-    platform: row.platform || null,
-    platform_type: platformMeta.platform_type,
-    meeting_number: platformMeta.meeting_number,
-    passcode: platformMeta.passcode,
-    video_id: platformMeta.video_id,
-    embed_url: platformMeta.embed_url,
-    meet_url: row.meet_url || null,
-    meeting_url: row.meet_url || null,
-    recording_url: row.recording_url || null,
-    recording_embed: rec,
-    status: row.status || 'Terjadwal',
-    mentor_name: row.mentor_name || null,
-    notes: row.notes || null,
-    label,
-    ...liveInfo,
-  };
-}
 
 // GET /api/home
 async function getHome(req, res, next) {
@@ -194,7 +149,7 @@ async function getHome(req, res, next) {
         daily_missions: dailyMissions,
         banners,
         promo: promoConfig && promoConfig.is_active !== false ? promoConfig : null,
-        schedules: schedules.map((s) => formatSchedule(s, today)),
+        schedules: dedupeAndSortSessions(schedules, now.getTime()),
         testimonials: testimonials.map((t) => ({
           id: t.id,
           name: t.name,

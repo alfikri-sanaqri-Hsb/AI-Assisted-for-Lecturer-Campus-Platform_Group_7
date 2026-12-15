@@ -391,11 +391,13 @@ const SCHEDULE_SELECT = `
     LEFT JOIN mentors m ON m.id = s.mentor_id`;
 
 async function syncExpiredSchedules() {
+  // schedules.ends_at menyimpan wall-clock WIB; hanya auto-selesaikan yang masih 'Terjadwal' setelah lewat toleransi 15 menit
+  const nowWibExpr = 'DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)';
   await pool.query(
     `UPDATE schedules
         SET status = 'Selesai'
-      WHERE status IN ('Terjadwal', 'Berlangsung')
-        AND COALESCE(ends_at, DATE_ADD(starts_at, INTERVAL 60 MINUTE)) < NOW()`
+      WHERE status = 'Terjadwal'
+        AND DATE_ADD(COALESCE(ends_at, DATE_ADD(starts_at, INTERVAL 60 MINUTE)), INTERVAL 15 MINUTE) < ${nowWibExpr}`
   );
 }
 
