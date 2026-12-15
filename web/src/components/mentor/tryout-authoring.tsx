@@ -5,7 +5,9 @@ import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
-import { ErrorState } from "@/components/ui/async-state";
+import { ActionAlert, ErrorState } from "@/components/ui/async-state";
+import { useActionRunner } from "@/components/ui/use-action-runner";
+import { useConfirmDialog } from "@/components/ui/app-feedback-provider";
 import { tryoutService } from "@/services";
 import { isApiDomain } from "@/config/data-source";
 import type { TryoutPackage, ContentStatus } from "@/types";
@@ -13,9 +15,11 @@ import type { ColumnDef, FormField } from "@/components/ui/data-table/types";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
 
 export function MentorTryoutAuthoring() {
-  const [tryouts, setTryouts] = useState<TryoutPackage[]>([]);
+  const [tryouts, setTryouts] = useState<(TryoutPackage & { accessLevel?: "free" | "premium" })[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { run, notice, dismiss } = useActionRunner();
+  const confirm = useConfirmDialog();
 
   // Modal Penarikan Paket Terbit ke Admin
   const [withdrawTarget, setWithdrawTarget] = useState<TryoutPackage | null>(null);
@@ -27,7 +31,12 @@ export function MentorTryoutAuthoring() {
   const loadData = async () => {
     try {
       const data = await tryoutService.getTryoutsByMentor(ACTIVE_MOCK_MENTOR.id);
-      setTryouts(data);
+      setTryouts(
+        data.map((item) => ({
+          ...item,
+          accessLevel: item.isPremium ? "premium" : "free",
+        })),
+      );
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Paket tryout gagal dimuat.");
     } finally {
@@ -40,9 +49,22 @@ export function MentorTryoutAuthoring() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const handleSubmitForReview = async (id: string) => {
-    await tryoutService.submitForReview(id, ACTIVE_MOCK_MENTOR.name, ACTIVE_MOCK_MENTOR.id);
-    loadData();
+  const handleSubmitForReview = async (item: TryoutPackage) => {
+    const ok = await confirm({
+      title: "Ajukan Paket TryOut ke Admin?",
+      message: `Paket "${item.title}" akan dikirim ke antrean Peninjauan Konten Administrator untuk diverifikasi.`,
+      confirmLabel: "Ya, Ajukan",
+      variant: "brand",
+    });
+    if (!ok) return;
+    await run(
+      `submit-tryout-${item.id}`,
+      async () => {
+        await tryoutService.submitForReview(item.id, ACTIVE_MOCK_MENTOR.name, ACTIVE_MOCK_MENTOR.id);
+        await loadData();
+      },
+      { successMessage: `Paket "${item.title}" berhasil diajukan ke Admin.` },
+    );
   };
 
   const handleConfirmWithdraw = async (e: React.FormEvent) => {
@@ -194,12 +216,14 @@ export function MentorTryoutAuthoring() {
   };
 
   const handleUpdate = async (id: string | number, updated: Record<string, string | number>) => {
-    try {
-      await tryoutService.updateTryoutContent(String(id), updated as Partial<TryoutPackage>, "mentor", ACTIVE_MOCK_MENTOR.id);
-      loadData();
-    } catch (err: unknown) {
-      throw err;
-    }
+    const payload: Partial<TryoutPackage> = {
+      ...(updated as Partial<TryoutPackage>),
+      ...(updated.accessLevel !== undefined
+        ? { isPremium: String(updated.accessLevel) === "premium" }
+        : {}),
+    };
+    await tryoutService.updateTryoutContent(String(id), payload, "mentor", ACTIVE_MOCK_MENTOR.id);
+    await loadData();
   };
 
   const handleDelete = async (id: string | number) => {
@@ -218,7 +242,8 @@ export function MentorTryoutAuthoring() {
 
   return (
     <>
-      <DataTable<TryoutPackage>
+      {notice ? <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} /> : null}
+      <DataTable<TryoutPackage & { accessLevel?: "free" | "premium" }>
         title="Paket TryOut SNBT Saya"
         description="Susun paket simulasi UTBK, kelola alokasi subtes sebelum terbit, ajukan verifikasi ke administrator, atau ajukan penarikan untuk paket yang telah terbit."
         columns={columns}
@@ -263,9 +288,9 @@ export function MentorTryoutAuthoring() {
             {(item.status === "DRAFT" || item.status === "REJECTED") && (
               <button
                 type="button"
-                onClick={() => handleSubmitForReview(item.id)}
+                onClick={() => void handleSubmitForReview(item)}
                 title="Ajukan ke Admin untuk Diverifikasi"
-                className="inline-flex items-center gap-1 rounded-lg bg-brand-500 hover:bg-brand-600 text-white px-2 py-1 text-xs font-semibold shadow-xs transition-colors"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-500 hover:bg-brand-600 text-white px-2 py-1 text-xs font-semibold shadow-xs transition-colors"
               >
                 <Icon name="review" className="size-3.5" />
                 <span>Ajukan</span>

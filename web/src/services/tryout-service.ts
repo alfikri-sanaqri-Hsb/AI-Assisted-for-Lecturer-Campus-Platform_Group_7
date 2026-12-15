@@ -38,16 +38,18 @@ export class TryoutService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<TryoutPackage> {
-    const existing = await tryoutRepository.getById(id);
-    if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
+    if (!isApiDomain("tryouts")) {
+      const existing = await tryoutRepository.getById(id);
+      if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
 
-    if (requesterRole === "mentor") {
-      if (!isApiDomain("tryouts") && existing.authorId !== mentorId) {
-        throw new Error("Akses Ditolak: Anda hanya berwenang mengedit paket yang Anda susun.");
-      }
+      if (requesterRole === "mentor") {
+        if (existing.authorId !== mentorId) {
+          throw new Error("Akses Ditolak: Anda hanya berwenang mengedit paket yang Anda susun.");
+        }
 
-      if (existing.status === "PUBLISHED") {
-        throw new Error("Akses Ditolak: Paket yang sudah diterbitkan tidak boleh diedit langsung oleh Mentor. Ajukan penarikan kepada Admin.");
+        if (existing.status === "PUBLISHED") {
+          throw new Error("Akses Ditolak: Paket yang sudah diterbitkan tidak boleh diedit langsung oleh Mentor. Ajukan penarikan kepada Admin.");
+        }
       }
     }
 
@@ -58,9 +60,11 @@ export class TryoutService {
    * Mengajukan permohonan penarikan paket terbit kepada Admin (Mentor).
    */
   async requestWithdrawal(id: string, mentorId: string, reason: string): Promise<TryoutPackage> {
-    const existing = await tryoutRepository.getById(id);
-    if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
-    if (!isApiDomain("tryouts") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket ini.");
+    if (!isApiDomain("tryouts")) {
+      const existing = await tryoutRepository.getById(id);
+      if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
+      if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket ini.");
+    }
     if (!reason || reason.trim() === "") throw new Error("Alasan permohonan penarikan paket wajib diisi.");
 
     return tryoutRepository.requestWithdrawal(id, reason);
@@ -70,9 +74,11 @@ export class TryoutService {
    * Mengajukan paket untuk verifikasi Admin (Mentor).
    */
   async submitForReview(id: string, mentorName: string, mentorId: string): Promise<TryoutPackage> {
-    const existing = await tryoutRepository.getById(id);
-    if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
-    if (!isApiDomain("tryouts") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket.");
+    if (!isApiDomain("tryouts")) {
+      const existing = await tryoutRepository.getById(id);
+      if (!existing) throw new Error("Paket TryOut tidak ditemukan.");
+      if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun paket.");
+    }
 
     return tryoutRepository.updateStatus(
       id,
@@ -135,15 +141,17 @@ export class TryoutService {
    * Menghapus paket (Hanya diperbolehkan untuk draf atau paket ditolak).
    */
   async deleteTryout(id: string, requesterRole: "admin" | "mentor", mentorId?: string): Promise<boolean> {
-    const existing = await tryoutRepository.getById(id);
-    if (!existing) return false;
+    if (!isApiDomain("tryouts")) {
+      const existing = await tryoutRepository.getById(id);
+      if (!existing) return false;
 
-    if (requesterRole === "mentor") {
-      if (!isApiDomain("tryouts") && existing.authorId !== mentorId) {
-        throw new Error("Akses Ditolak: Hanya boleh menghapus paket buatan sendiri.");
-      }
-      if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {
-        throw new Error("Akses Ditolak: Hanya paket berstatus Draft atau Ditolak yang dapat dihapus oleh Mentor.");
+      if (requesterRole === "mentor") {
+        if (existing.authorId !== mentorId) {
+          throw new Error("Akses Ditolak: Hanya boleh menghapus paket buatan sendiri.");
+        }
+        if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {
+          throw new Error("Akses Ditolak: Hanya paket berstatus Draft atau Ditolak yang dapat dihapus oleh Mentor.");
+        }
       }
     }
 
