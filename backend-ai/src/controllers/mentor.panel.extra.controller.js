@@ -28,6 +28,13 @@ function toMentorProfile(m) {
     availability_notes: m.availability_notes || '',
     rating: Number(m.rating) || 0,
     total_students_assisted: 0,
+    permissions: m.permissions || {
+      canCreateMaterials: false,
+      canCreateQuestions: false,
+      canCreateTryouts: false,
+      canManageVideos: false,
+      canDirectPublish: false,
+    },
   };
 }
 

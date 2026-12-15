@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const pool = require('../config/database');
 const userModel = require('../models/user.model');
-const { hashPassword } = require('../utils/password');
+const { hashPassword, comparePassword } = require('../utils/password');
 const { sendResetCode } = require('../utils/mailer');
 
 const CODE_TTL_MINUTES = 15;
@@ -170,6 +170,15 @@ const confirmReset = async (req, res, next) => {
     const user = await userModel.findUserByEmail(normalized);
     if (!user) {
       return res.status(400).json({ success: false, message: 'Email tidak terdaftar.' });
+    }
+    if (user.password_hash) {
+      const isSameAsOld = await comparePassword(String(newPassword), user.password_hash);
+      if (isSameAsOld) {
+        return res.status(400).json({
+          success: false,
+          message: 'Kata sandi baru tidak boleh sama dengan kata sandi lama. Gunakan kata sandi yang berbeda.',
+        });
+      }
     }
     const passwordHash = await hashPassword(String(newPassword));
     await userModel.updatePasswordHash(user.id, passwordHash);

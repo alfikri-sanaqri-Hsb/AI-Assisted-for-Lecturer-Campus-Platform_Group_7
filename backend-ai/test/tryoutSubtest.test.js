@@ -27,8 +27,17 @@ const handle = async (sql, params = []) => {
   if (/SELECT COUNT\(\*\) AS total_questions FROM questions WHERE tryout_id/.test(s)) {
     return [[{ total_questions: countQ((r) => r.tryout_id === params[0] && r.status === 'published') }]];
   }
+  if (/CREATE TABLE IF NOT EXISTS tryout_registrations/.test(s)) {
+    return [{}];
+  }
   if (/FROM tryout_registrations WHERE user_id = \? AND tryout_id = \?/.test(s)) {
     return [[]];
+  }
+  if (/FROM tryout_attempts WHERE user_id = \? AND tryout_id = \?/.test(s)) {
+    return [[{ cnt: 0, best_score: null }]];
+  }
+  if (/SELECT is_premium FROM users WHERE id = \?/.test(s)) {
+    return [[{ is_premium: 0 }]];
   }
   if (/FROM questions q LEFT JOIN tryout_subtests s/.test(s) && /WHERE q\.tryout_id = \?/.test(s)) {
     let rows = db.questions.filter((r) => r.tryout_id === params[0] && r.status === 'published');

@@ -16,79 +16,106 @@ function escapeHtml(value) {
 }
 
 /**
- * Template HTML Email OTP (inline CSS, responsif Gmail HP & Desktop, aman di dark mode).
+ * Template HTML Email OTP — Clean Rounded Ticket Card Style (Blue & White Sahabat Alfary).
+ * Inline CSS penuh agar rapi di Gmail Android, iOS, & Desktop.
  */
 function buildOtpEmailHtml({ userName = '', otpCode, expiryMinutes = 15 }) {
   const safeName = escapeHtml(userName).trim();
   const greeting = safeName ? `Halo, ${safeName}` : 'Halo, Sahabat Alfary';
-  const safeCode = escapeHtml(otpCode);
+  const digits = String(otpCode || '').trim().split('');
   const minutes = Number(expiryMinutes) || 15;
+
+  const digitCells = digits
+    .map(
+      (d) => `
+        <td align="center" style="padding:0 4px;">
+          <div style="width:46px;height:54px;line-height:54px;background-color:#F0F9FF;border:1.5px solid #38BDF8;border-radius:12px;font-family:'Courier New',Courier,monospace;font-size:26px;font-weight:800;color:#0F2A5A;text-align:center;">
+            ${escapeHtml(d)}
+          </div>
+        </td>`
+    )
+    .join('');
 
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="light only" />
   <meta name="supported-color-schemes" content="light" />
-  <title>Kode Verifikasi Reset Password — Sahabat Alfary</title>
+  <title>Verifikasi Reset Password — Sahabat Alfary</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F4F7FB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E293B;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F7FB;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F2A5A;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F1F5F9;padding:32px 14px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#FFFFFF;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(15,42,90,0.08);border:1px solid #E2E8F0;">
-          <!-- Header Banner -->
+        <!-- Clean Rounded Ticket Card -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 12px 32px rgba(15,42,90,0.08);">
+          <!-- Strip Aksen Gradien Biru Cerah -->
           <tr>
-            <td style="background-color:#0F2A5A;background-image:linear-gradient(135deg,#0F2A5A 0%,#1E40AF 100%);padding:28px 32px;text-align:center;">
-              <div style="font-size:20px;font-weight:800;letter-spacing:0.2px;color:#FFFFFF;line-height:1.3;">
-                Sahabat Alfary
+            <td style="height:6px;line-height:6px;font-size:0;background-color:#0095FF;background-image:linear-gradient(90deg,#0095FF 0%,#1E40AF 100%);">&nbsp;</td>
+          </tr>
+
+          <!-- Header Bersih & Terang -->
+          <tr>
+            <td align="center" style="padding:28px 28px 22px 28px;background-color:#FFFFFF;">
+              <div style="width:56px;height:56px;line-height:56px;border-radius:999px;background-color:#E0F2FE;text-align:center;font-size:26px;margin:0 auto 14px auto;">
+                &#128274;
               </div>
-              <div style="font-size:13px;font-weight:500;color:#DBEAFE;margin-top:4px;letter-spacing:0.3px;">
-                Platform Belajar UTBK
-              </div>
+              <h1 style="margin:0;font-size:21px;font-weight:800;color:#0F2A5A;letter-spacing:-0.3px;line-height:1.3;">
+                Verifikasi Reset Password
+              </h1>
+              <p style="margin:6px 0 0 0;font-size:13px;font-weight:600;color:#0095FF;letter-spacing:0.1px;">
+                Sahabat Alfary &bull; Platform Belajar UTBK
+              </p>
             </td>
           </tr>
 
-          <!-- Konten Utama -->
+          <!-- Garis Pemisah Tiket Atas -->
           <tr>
-            <td style="padding:32px 32px 24px 32px;background-color:#FFFFFF;">
-              <p style="margin:0 0 12px 0;font-size:18px;font-weight:700;color:#0F2A5A;line-height:1.4;">
+            <td style="padding:0 24px;background-color:#FFFFFF;">
+              <div style="border-top:1.5px dashed #CBD5E1;height:1px;line-height:1px;font-size:0;">&nbsp;</div>
+            </td>
+          </tr>
+
+          <!-- Isi & 6 Kotak Kode OTP -->
+          <tr>
+            <td style="padding:24px 28px 26px 28px;background-color:#FFFFFF;text-align:center;">
+              <p style="margin:0 0 6px 0;font-size:16px;font-weight:700;color:#0F2A5A;line-height:1.4;">
                 ${greeting},
               </p>
-              <p style="margin:0 0 24px 0;font-size:14px;color:#475569;line-height:1.65;">
-                Kami menerima permintaan untuk mengatur ulang kata sandi akun <strong style="color:#0F2A5A;">Sahabat Alfary</strong> kamu. Gunakan kode verifikasi (OTP) di bawah ini pada aplikasi untuk melanjutkan proses reset password:
+              <p style="margin:0 0 22px 0;font-size:13.5px;color:#475569;line-height:1.6;">
+                Masukkan 6 digit kode verifikasi berikut di aplikasi untuk mengatur ulang kata sandi akun kamu:
               </p>
 
-              <!-- Kotak Kode OTP -->
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;">
+              <!-- 6 Kotak Digit OTP Berjejer Rapi -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 20px auto;">
                 <tr>
-                  <td align="center">
-                    <div style="display:inline-block;background-color:#EFF6FF;border:2px dashed #BFDBFE;border-radius:12px;padding:18px 32px;text-align:center;">
-                      <span style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#0F2A5A;line-height:1.2;">${safeCode}</span>
-                    </div>
-                  </td>
+                  ${digitCells}
                 </tr>
               </table>
 
-              <p style="margin:0 0 16px 0;font-size:14px;color:#1E293B;text-align:center;line-height:1.6;">
-                Kode ini berlaku selama <strong style="color:#1E40AF;">${minutes} menit</strong>.
-              </p>
-
-              <!-- Catatan Keamanan -->
-              <div style="background-color:#F8FAFC;border-left:4px solid #1E40AF;border-radius:8px;padding:14px 16px;margin-top:20px;">
-                <p style="margin:0;font-size:12.5px;color:#475569;line-height:1.6;">
-                  <strong style="color:#0F2A5A;">Catatan Keamanan:</strong> Jangan bagikan kode ini kepada siapa pun, termasuk pihak yang mengaku dari tim Sahabat Alfary. Abaikan email ini jika kamu tidak merasa meminta reset password.
-                </p>
+              <!-- Badge Masa Berlaku -->
+              <div style="display:inline-block;background-color:#FFFBEB;border:1px solid #FDE68A;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:700;color:#B45309;">
+                &#9201; Berlaku selama ${minutes} menit
               </div>
             </td>
           </tr>
 
-          <!-- Footer -->
+          <!-- Garis Pemisah Tiket Bawah -->
           <tr>
-            <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:18px 32px;text-align:center;">
-              <p style="margin:0;font-size:12px;color:#94A3B8;line-height:1.5;">
-                Email ini dikirim secara otomatis, mohon tidak membalas.<br />
+            <td style="padding:0 24px;background-color:#FFFFFF;">
+              <div style="border-top:1.5px dashed #CBD5E1;height:1px;line-height:1px;font-size:0;">&nbsp;</div>
+            </td>
+          </tr>
+
+          <!-- Catatan Keamanan & Footer -->
+          <tr>
+            <td style="padding:20px 28px 24px 28px;background-color:#F8FAFC;text-align:center;">
+              <p style="margin:0 0 12px 0;font-size:12px;color:#64748B;line-height:1.6;">
+                Jangan bagikan kode ini kepada siapa pun. Abaikan email ini jika kamu tidak merasa meminta reset password.
+              </p>
+              <p style="margin:0;font-size:11.5px;font-weight:600;color:#94A3B8;">
                 &copy; 2026 Sahabat Alfary
               </p>
             </td>

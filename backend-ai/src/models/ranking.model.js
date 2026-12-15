@@ -1,61 +1,71 @@
 const pool = require('../config/database');
+const progressModel = require('./progress.model');
+const { calculateXpAndLevel } = require('../utils/level');
+const { getWibMonthKey, analyzeStreak } = require('../utils/streak');
 
 const MODES = ['all', 'practice', 'tryout'];
 
-const XP_PER_CORRECT = 10;
-const XP_PER_MATERIAL = 25;
-const XP_PER_VIDEO = 15;
-const XP_PER_TRYOUT = 50;
-const XP_PER_ACTIVE_DAY = 10;
+/**
+ * Single Source of Truth untuk Total XP:
+ * Menggunakan fungsi & formula yang 100% IDENTIK dengan Header/Profile/Home
+ * (`progressModel.getXpStats` + `analyzeStreak` + `calculateXpAndLevel`).
+ */
+async function attachExactTotalXp(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const now = new Date();
+  const monthKey = getWibMonthKey(now);
 
-// Subquery total_xp konsisten dengan utils/level.js
-const TOTAL_XP_EXPR = `(
-  (SELECT COUNT(*) FROM practice_answers pa2 WHERE pa2.user_id = u.id AND pa2.is_correct = 1) * ${XP_PER_CORRECT} +
-  (SELECT COUNT(*) FROM attempt_answers aa2 JOIN tryout_attempts ta2 ON ta2.id = aa2.attempt_id WHERE ta2.user_id = u.id AND aa2.is_correct = 1) * ${XP_PER_CORRECT} +
-  (SELECT COUNT(*) FROM user_material_progress mp2 WHERE mp2.user_id = u.id) * ${XP_PER_MATERIAL} +
-  (SELECT COUNT(*) FROM user_video_views vv2 WHERE vv2.user_id = u.id) * ${XP_PER_VIDEO} +
-  (SELECT COUNT(*) FROM tryout_attempts ta3 WHERE ta3.user_id = u.id) * ${XP_PER_TRYOUT} +
-  (SELECT COUNT(*) FROM user_activity_days ad2 WHERE ad2.user_id = u.id) * ${XP_PER_ACTIVE_DAY}
-)`;
+  const enriched = await Promise.all(
+    rows.map(async (r) => {
+      const uid = Number(r.user_id);
+      try {
+        const [xpStats, activityDates, restoresUsed] = await Promise.all([
+          progressModel.getXpStats(uid),
+          progressModel.getActivityDates(uid),
+          progressModel.countMonthlyRestores(uid, monthKey),
+        ]);
+        const streak = analyzeStreak(activityDates, { now, restoresUsedThisMonth: restoresUsed });
+        const levelInfo = calculateXpAndLevel({ ...xpStats, streakDays: streak.streak_days });
+        const exactXp =
+          levelInfo.xp === 0 && r.points !== undefined && r.points !== null
+            ? Number(r.points)
+            : levelInfo.xp;
+        return {
+          ...r,
+          total_xp: exactXp,
+          level: levelInfo.level,
+        };
+      } catch {
+        return {
+          ...r,
+          total_xp: Number(r.total_xp || r.points || 0),
+        };
+      }
+    })
+  );
+
+  return enriched;
+}
 
 const QUERIES = {
-  // Gabungan latihan + tryout: diurutkan berdasarkan total_xp
-  all: `SELECT u.id AS user_id,
-               COALESCE(p.full_name, 'Pengguna') AS full_name,
-               p.profile_picture AS avatar_url,
-               p.major,
-               p.university AS target_ptn,
-               ${TOTAL_XP_EXPR} AS total_xp,
-               ${TOTAL_XP_EXPR} AS points,
-               ${TOTAL_XP_EXPR} AS average_score
-        FROM users u
-        LEFT JOIN user_profiles p ON p.user_id = u.id
-        WHERE u.role = 'student'
-        HAVING total_xp > 0
-        ORDER BY total_xp DESC, u.id ASC`,
+  // Daftar seluruh siswa aktif untuk ranking Total XP (practice / all)
+  studentsBase: `SELECT u.id AS user_id,
+                        COALESCE(p.full_name, 'Pengguna') AS full_name,
+                        p.profile_picture AS avatar_url,
+                        p.major,
+                        p.university AS target_ptn,
+                        COALESCE((
+                          SELECT ROUND(AVG(pa.is_correct) * 100, 1)
+                          FROM practice_answers pa
+                          WHERE pa.user_id = u.id
+                        ), 0) AS practice_accuracy
+                 FROM users u
+                 LEFT JOIN user_profiles p ON p.user_id = u.id
+                 WHERE u.role = 'student'
+                 ORDER BY u.id ASC`,
 
-  // Latihan Soal: urut berdasarkan TOTAL XP (descending), bukan rata-rata nilai latsol
-  practice: `SELECT u.id AS user_id,
-                    COALESCE(p.full_name, 'Pengguna') AS full_name,
-                    p.profile_picture AS avatar_url,
-                    p.major,
-                    p.university AS target_ptn,
-                    ${TOTAL_XP_EXPR} AS total_xp,
-                    ${TOTAL_XP_EXPR} AS points,
-                    ${TOTAL_XP_EXPR} AS average_score,
-                    COALESCE((
-                      SELECT ROUND(AVG(pa.is_correct) * 100, 1)
-                      FROM practice_answers pa
-                      WHERE pa.user_id = u.id
-                    ), 0) AS practice_accuracy
-             FROM users u
-             LEFT JOIN user_profiles p ON p.user_id = u.id
-             WHERE u.role = 'student'
-             HAVING total_xp > 0
-             ORDER BY total_xp DESC, u.id ASC`,
-
-  // Tryout: HANYA mengambil skor dari 1 batch tryout (terbaru yang aktif atau tryout_id yang dipilih)
-  // dengan tetap menghormati ranking_cutoff_at (is_ranked = 1). Tidak lagi merata-rata tryout lama.
+  // Tryout: HANYA mengambil skor TERTINGGI (MAX) dari 1 batch tryout (terbaru yang aktif atau tryout_id pilihan)
+  // dengan tetap menghormati ranking_cutoff_at (is_ranked = 1).
   tryout: `SELECT u.id AS user_id,
                   COALESCE(p.full_name, 'Pengguna') AS full_name,
                   p.profile_picture AS avatar_url,
@@ -64,8 +74,7 @@ const QUERIES = {
                   MAX(a.correct_count) AS points,
                   ROUND(MAX(a.score), 1) AS score,
                   ROUND(MAX(a.score), 1) AS average_score,
-                  MAX(a.score) AS highest_score,
-                  ${TOTAL_XP_EXPR} AS total_xp
+                  MAX(a.score) AS highest_score
            FROM tryout_attempts a
            JOIN users u ON u.id = a.user_id
            LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -137,10 +146,20 @@ async function getRankedUsers(mode = 'all', options = {}) {
     }
     const sql = QUERIES.tryout.replace('__TRYOUT_FILTER__', filterSql);
     const [rows] = await pool.query(sql, params);
-    return rows;
+    return attachExactTotalXp(rows);
   }
-  const [rows] = await pool.query(QUERIES[safeMode]);
-  return rows;
+
+  // mode 'practice' & 'all': hitung exact Total XP (Single Source of Truth) lalu urutkan DESC
+  const [rows] = await pool.query(QUERIES.studentsBase);
+  const enriched = await attachExactTotalXp(rows);
+  return enriched
+    .filter((r) => Number(r.total_xp || 0) > 0)
+    .map((r) => ({
+      ...r,
+      points: r.total_xp,
+      average_score: r.total_xp,
+    }))
+    .sort((a, b) => (b.total_xp - a.total_xp) || (Number(a.user_id) - Number(b.user_id)));
 }
 
 // Ringkasan skor tryout milik user login (rata-rata terakhir & tertinggi)

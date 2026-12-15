@@ -116,7 +116,7 @@ const changePassword = async (req, res, next) => {
     if (current_password === new_password) {
       return res.status(400).json({
         success: false,
-        message: 'Password baru harus berbeda dari password lama',
+        message: 'Kata sandi baru tidak boleh sama dengan kata sandi lama. Gunakan kata sandi yang berbeda.',
       });
     }
 
@@ -129,6 +129,14 @@ const changePassword = async (req, res, next) => {
     const isCurrentPasswordValid = await comparePassword(String(current_password), user.password_hash);
     if (!isCurrentPasswordValid) {
       return res.status(400).json({ success: false, message: 'Password lama tidak sesuai' });
+    }
+
+    const isSameAsOld = await comparePassword(String(new_password), user.password_hash);
+    if (isSameAsOld) {
+      return res.status(400).json({
+        success: false,
+        message: 'Kata sandi baru tidak boleh sama dengan kata sandi lama. Gunakan kata sandi yang berbeda.',
+      });
     }
 
     const newPasswordHash = await hashPassword(String(new_password));

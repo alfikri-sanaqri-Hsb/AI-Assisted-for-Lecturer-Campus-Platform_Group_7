@@ -4,7 +4,45 @@ const { toWibDate } = require('../utils/streak');
 const { gradeAnswer } = require('../utils/grading');
 const { hitungSkor } = require('../utils/utbkScore');
 
+const FREE_MAX_ATTEMPTS = 1;
+const PREMIUM_MAX_ATTEMPTS = 3;
+
+let regTableEnsured = false;
+async function ensureRegistrationTable() {
+  if (regTableEnsured) return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tryout_registrations (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        tryout_id INT NOT NULL,
+        target_program_id INT NULL,
+        registered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_user_tryout (user_id, tryout_id),
+        INDEX idx_tryout_reg_user (user_id),
+        CONSTRAINT fk_tryout_reg_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        CONSTRAINT fk_tryout_reg_tryout FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    regTableEnsured = true;
+  } catch {
+    // Abaikan di mock/unit test atau jika tabel sudah dibuat manual dengan skema kompatibel
+    regTableEnsured = true;
+  }
+}
+
+async function countUserAttempts(userId, tryoutId) {
+  const [[row]] = await pool.query(
+    'SELECT COUNT(*) AS total FROM tryout_attempts WHERE user_id = ? AND tryout_id = ?',
+    [userId, tryoutId]
+  );
+  return Number(row ? row.total : 0);
+}
+
 async function getTryouts(userId, userIsPremium = false) {
+  await ensureRegistrationTable();
+  const maxAttempts = userIsPremium ? PREMIUM_MAX_ATTEMPTS : FREE_MAX_ATTEMPTS;
+
   if (userId) {
     const [rows] = await pool.query(
       `SELECT t.id, t.title, t.description, t.duration_minutes,
@@ -13,15 +51,19 @@ async function getTryouts(userId, userIsPremium = false) {
               (SELECT COUNT(*) FROM questions q WHERE q.tryout_id = t.id AND q.status = 'published') AS question_count,
               (SELECT COUNT(*) FROM tryout_subtests s WHERE s.tryout_id = t.id) AS subtest_count,
               (SELECT COUNT(*) FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ?) AS attempt_count,
+              (SELECT MAX(a.score) FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ?) AS best_score,
               r.registered_at
          FROM tryouts t
          LEFT JOIN tryout_registrations r ON r.tryout_id = t.id AND r.user_id = ?
         WHERE t.is_published = 1
         ORDER BY t.id`,
-      [userId, userId]
+      [userId, userId, userId]
     );
     return rows.map((row) => {
       const isPremium = Boolean(row.is_premium);
+      const attemptsUsed = Number(row.attempt_count || 0);
+      const remainingAttempts = Math.max(0, maxAttempts - attemptsUsed);
+      const isLocked = isPremium && !userIsPremium;
       return {
         id: Number(row.id),
         title: row.title,
@@ -29,14 +71,19 @@ async function getTryouts(userId, userIsPremium = false) {
         duration_minutes: Number(row.duration_minutes || 0),
         is_premium: isPremium,
         access_level: isPremium ? 'premium' : 'free',
-        is_locked: isPremium && !userIsPremium,
+        is_locked: isLocked,
         start_date: row.start_date || null,
         end_date: row.end_date || null,
         ranking_cutoff_at: row.ranking_cutoff_at || null,
         question_count: Number(row.question_count || 0),
         subtest_count: Number(row.subtest_count || 0),
-        attempt_count: Number(row.attempt_count || 0),
-        is_registered: Boolean(row.registered_at),
+        attempt_count: attemptsUsed,
+        attempts_used: attemptsUsed,
+        max_attempts: maxAttempts,
+        remaining_attempts: remainingAttempts,
+        can_start: !isLocked && remainingAttempts > 0,
+        best_score: row.best_score === null || row.best_score === undefined ? null : Number(row.best_score),
+        is_registered: Boolean(row.registered_at) || attemptsUsed > 0,
         registered_at: row.registered_at || null,
       };
     });
@@ -58,39 +105,62 @@ async function getTryouts(userId, userIsPremium = false) {
       start_date: row.start_date || null,
       end_date: row.end_date || null,
       ranking_cutoff_at: row.ranking_cutoff_at || null,
+      attempts_used: 0,
+      max_attempts: maxAttempts,
+      remaining_attempts: maxAttempts,
+      best_score: null,
+      is_registered: false,
     };
   });
 }
 
 // Daftar tryout yang sudah didaftarkan siswa ("Tryout Saya")
-async function getMyTryouts(userId) {
+async function getMyTryouts(userId, userIsPremium = false) {
+  await ensureRegistrationTable();
+  const maxAttempts = userIsPremium ? PREMIUM_MAX_ATTEMPTS : FREE_MAX_ATTEMPTS;
   const [rows] = await pool.query(
-    `SELECT t.id, t.title, t.description, t.duration_minutes, r.registered_at,
+    `SELECT t.id, t.title, t.description, t.duration_minutes,
+            COALESCE(t.is_premium, 0) AS is_premium,
+            r.registered_at,
             (SELECT COUNT(*) FROM questions q WHERE q.tryout_id = t.id AND q.status = 'published') AS question_count,
             (SELECT COUNT(*) FROM tryout_subtests s WHERE s.tryout_id = t.id) AS subtest_count,
             (SELECT COUNT(*) FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ?) AS attempt_count,
+            (SELECT MAX(a.score) FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ?) AS best_score,
             (SELECT a.score FROM tryout_attempts a WHERE a.tryout_id = t.id AND a.user_id = ? ORDER BY a.submitted_at DESC LIMIT 1) AS last_score
        FROM tryout_registrations r
        JOIN tryouts t ON t.id = r.tryout_id
       WHERE r.user_id = ? AND t.is_published = 1
       ORDER BY r.registered_at DESC, t.id DESC`,
-    [userId, userId, userId]
+    [userId, userId, userId, userId]
   );
-  return rows.map((row) => ({
-    id: Number(row.id),
-    title: row.title,
-    description: row.description,
-    duration_minutes: Number(row.duration_minutes || 0),
-    question_count: Number(row.question_count || 0),
-    subtest_count: Number(row.subtest_count || 0),
-    attempt_count: Number(row.attempt_count || 0),
-    last_score: row.last_score === null || row.last_score === undefined ? null : Number(row.last_score),
-    is_registered: true,
-    registered_at: row.registered_at,
-  }));
+  return rows.map((row) => {
+    const attemptsUsed = Number(row.attempt_count || 0);
+    const remainingAttempts = Math.max(0, maxAttempts - attemptsUsed);
+    const isPremium = Boolean(row.is_premium);
+    return {
+      id: Number(row.id),
+      title: row.title,
+      description: row.description,
+      duration_minutes: Number(row.duration_minutes || 0),
+      is_premium: isPremium,
+      access_level: isPremium ? 'premium' : 'free',
+      question_count: Number(row.question_count || 0),
+      subtest_count: Number(row.subtest_count || 0),
+      attempt_count: attemptsUsed,
+      attempts_used: attemptsUsed,
+      max_attempts: maxAttempts,
+      remaining_attempts: remainingAttempts,
+      can_start: !(isPremium && !userIsPremium) && remainingAttempts > 0,
+      best_score: row.best_score === null || row.best_score === undefined ? null : Number(row.best_score),
+      last_score: row.last_score === null || row.last_score === undefined ? null : Number(row.last_score),
+      is_registered: true,
+      registered_at: row.registered_at,
+    };
+  });
 }
 
 async function registerTryout(userId, tryoutId, targetProgramId = null) {
+  await ensureRegistrationTable();
   const [[tryout]] = await pool.query(
     'SELECT id, title, description, duration_minutes FROM tryouts WHERE id = ? AND is_published = 1',
     [tryoutId]
@@ -150,13 +220,26 @@ async function getTryoutDetail(id, userId, userIsPremium = false) {
   );
 
   let reg = null;
+  let attemptsUsed = 0;
+  let bestScore = null;
   if (userId) {
     const [regRows] = await pool.query(
       'SELECT registered_at FROM tryout_registrations WHERE user_id = ? AND tryout_id = ?',
       [userId, id]
     );
     reg = regRows[0] || null;
+    const [[attRow]] = await pool.query(
+      'SELECT COUNT(*) AS cnt, MAX(score) AS best_score FROM tryout_attempts WHERE user_id = ? AND tryout_id = ?',
+      [userId, id]
+    );
+    attemptsUsed = Number(attRow ? attRow.cnt : 0);
+    bestScore = attRow && attRow.best_score !== null && attRow.best_score !== undefined ? Number(attRow.best_score) : null;
   }
+
+  const maxAttempts = userIsPremium ? PREMIUM_MAX_ATTEMPTS : FREE_MAX_ATTEMPTS;
+  const remainingAttempts = Math.max(0, maxAttempts - attemptsUsed);
+  const isPremiumTryout = Boolean(tryout.is_premium);
+  const isLocked = isPremiumTryout && !userIsPremium;
 
   // Ada subtes -> tiap subtes punya timer sendiri; total waktu hanya keterangan (jumlah durasi subtes).
   // Tanpa subtes -> satu timer total (tryouts.duration_minutes), cara lama.
@@ -166,8 +249,17 @@ async function getTryoutDetail(id, userId, userIsPremium = false) {
     id: Number(tryout.id),
     duration_minutes: Number(tryout.duration_minutes || 0),
     is_published: Number(tryout.is_published || 0),
-    is_registered: Boolean(reg),
+    is_premium: isPremiumTryout,
+    access_level: isPremiumTryout ? 'premium' : 'free',
+    is_locked: isLocked,
+    is_registered: Boolean(reg) || attemptsUsed > 0,
     registered_at: reg ? reg.registered_at : null,
+    attempt_count: attemptsUsed,
+    attempts_used: attemptsUsed,
+    max_attempts: maxAttempts,
+    remaining_attempts: remainingAttempts,
+    can_start: !isLocked && remainingAttempts > 0,
+    best_score: bestScore,
     question_count: Number(total_questions || 0),
     timer_mode: perSubtest ? 'per_subtest' : 'total',
     total_duration_minutes: perSubtest
@@ -422,4 +514,6 @@ module.exports = {
   getAttemptResult,
   isTryoutPremium,
   recordViolation,
+  countUserAttempts,
+  ensureRegistrationTable,
 };

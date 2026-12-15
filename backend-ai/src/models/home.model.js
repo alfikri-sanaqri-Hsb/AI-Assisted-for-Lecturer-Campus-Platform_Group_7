@@ -69,17 +69,25 @@ async function getRecentAttempts(userId) {
   return rows;
 }
 
-// Jadwal yang aktif & belum dibatalkan/selesai, mulai dari kemarin
+// Jadwal yang aktif & belum dibatalkan/selesai (selalu sertakan yang berstatus Berlangsung tanpa duplikat)
 async function getUpcomingSchedules() {
+  const nowWibExpr = 'DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)';
+  const isLiveExpr = "LOWER(TRIM(COALESCE(s.status, ''))) IN ('berlangsung', 'live', 'ongoing')";
   const [rows] = await pool.query(
-    `SELECT s.id, s.type, s.title, s.starts_at, s.ends_at, s.platform, s.meet_url, s.recording_url, s.status, s.notes,
-            m.name AS mentor_name
+    `SELECT DISTINCT s.id, s.mentor_id, s.type, s.title, s.starts_at, s.ends_at, s.platform, s.meet_url, s.recording_url, s.status, s.notes,
+            COALESCE(m.name, 'Tim Mentor Sahabat AlFaRy') AS mentor_name,
+            m.photo_url AS mentor_photo,
+            m.group_url
      FROM schedules s
      LEFT JOIN mentors m ON m.id = s.mentor_id
-     WHERE s.is_active = 1
-       AND (s.status IS NULL OR s.status NOT IN ('Dibatalkan', 'Selesai'))
-       AND s.starts_at >= NOW() - INTERVAL 1 DAY
-     ORDER BY s.starts_at ASC
+     WHERE (s.is_active = 1 OR s.is_active IS NULL OR ${isLiveExpr})
+       AND (s.status IS NULL OR LOWER(TRIM(s.status)) NOT IN ('dibatalkan', 'cancelled', 'canceled', 'selesai', 'ended', 'completed'))
+       AND (s.type IS NULL OR LOWER(TRIM(s.type)) <> 'briefing mentor')
+       AND (
+         ${isLiveExpr}
+         OR DATE_ADD(COALESCE(s.ends_at, DATE_ADD(s.starts_at, INTERVAL 60 MINUTE)), INTERVAL 15 MINUTE) >= ${nowWibExpr}
+       )
+     ORDER BY (${isLiveExpr}) DESC, s.starts_at ASC
      LIMIT 10`
   );
   return rows;

@@ -147,7 +147,8 @@ async function getTryouts(req, res, next) {
 
 async function getMyTryouts(req, res, next) {
   try {
-    const data = await tryoutModel.getMyTryouts(req.user.id);
+    const premium = await isUserPremium(req.user && req.user.id);
+    const data = await tryoutModel.getMyTryouts(req.user.id, premium);
     return res.json({ success: true, message: 'Daftar tryout saya', data });
   } catch (err) {
     next(err);
@@ -215,7 +216,8 @@ async function getTryoutDetail(req, res, next) {
     if (!Number.isInteger(tryoutId) || tryoutId <= 0) {
       return res.status(400).json({ success: false, message: 'ID tryout tidak valid' });
     }
-    const data = await tryoutModel.getTryoutDetail(tryoutId, req.user && req.user.id);
+    const premium = await isUserPremium(req.user && req.user.id);
+    const data = await tryoutModel.getTryoutDetail(tryoutId, req.user && req.user.id, premium);
     if (!data) {
       return res.status(404).json({ success: false, message: 'Tryout tidak ditemukan' });
     }
@@ -238,13 +240,27 @@ async function getTryoutQuestions(req, res, next) {
         return res.status(400).json({ success: false, message: 'subtest_id tidak valid' });
       }
     }
+    const premium = await isUserPremium(req.user && req.user.id);
     if (await tryoutModel.isTryoutPremium(tryoutId)) {
-      const premium = await isUserPremium(req.user && req.user.id);
       if (!premium) {
         return res.status(403).json({
           success: false,
           code: 'PREMIUM_REQUIRED',
           message: 'Tryout ini khusus pengguna Premium. Upgrade akunmu untuk mengerjakan.',
+        });
+      }
+    }
+    if (req.user && req.user.id && typeof tryoutModel.countUserAttempts === 'function') {
+      const maxAttempts = premium ? 3 : 1;
+      const attemptsUsed = await tryoutModel.countUserAttempts(req.user.id, tryoutId);
+      if (attemptsUsed >= maxAttempts) {
+        return res.status(403).json({
+          success: false,
+          code: 'ATTEMPT_LIMIT_REACHED',
+          message: premium
+            ? 'Batas maksimal 3x percobaan pada paket tryout ini sudah tercapai.'
+            : 'Batas percobaan tryout untuk akun Gratis (1x) sudah habis. Upgrade ke Premium untuk 3x kesempatan.',
+          data: { attempts_used: attemptsUsed, max_attempts: maxAttempts, remaining_attempts: 0 },
         });
       }
     }
@@ -268,6 +284,22 @@ async function submitTryout(req, res, next) {
     }
     if (!Array.isArray(answers) || answers.length === 0) {
       return res.status(400).json({ success: false, message: 'answers wajib berupa array' });
+    }
+
+    const premium = await isUserPremium(req.user && req.user.id);
+    if (req.user && req.user.id && typeof tryoutModel.countUserAttempts === 'function') {
+      const maxAttempts = premium ? 3 : 1;
+      const attemptsUsed = await tryoutModel.countUserAttempts(req.user.id, tryoutId);
+      if (attemptsUsed >= maxAttempts) {
+        return res.status(403).json({
+          success: false,
+          code: 'ATTEMPT_LIMIT_REACHED',
+          message: premium
+            ? 'Batas maksimal 3x percobaan pada paket tryout ini sudah tercapai.'
+            : 'Batas percobaan tryout untuk akun Gratis (1x) sudah habis. Upgrade ke Premium untuk 3x kesempatan.',
+          data: { attempts_used: attemptsUsed, max_attempts: maxAttempts, remaining_attempts: 0 },
+        });
+      }
     }
 
     const rawTarget = req.body && (req.body.target_program_id ?? req.body.program_id);
