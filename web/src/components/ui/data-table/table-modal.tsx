@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 import type { ActionResult, FormField, MaybeAsyncResult } from "./types";
 
@@ -140,27 +141,27 @@ export function GlassModal({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6"
     >
-      {/* Backdrop dengan blur dan transparansi glassmorphic */}
+      {/* Backdrop dengan blur dan transparansi */}
       <div
         aria-hidden="true"
         onClick={closeOnBackdrop ? onClose : undefined}
-        className="fixed inset-0 bg-[#383B3F]/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
       />
 
       {/* Kontainer Modal Glassmorphism */}
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative z-10 w-[calc(100vw-1.5rem)] ${maxWidth} glass-modal rounded-2xl shadow-2xl border border-white/80 transition-all transform scale-100 max-h-[calc(100dvh-1.5rem)] sm:max-h-[min(90vh,720px)] flex flex-col overflow-hidden outline-none`}
+        className={`animate-scaleIn relative z-10 w-[calc(100vw-1.5rem)] ${maxWidth} glass-modal rounded-2xl shadow-2xl border border-white/90 max-h-[calc(100dvh-1.5rem)] sm:max-h-[min(90vh,720px)] flex flex-col overflow-hidden outline-none`}
       >
         {/* Header: selalu terlihat */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line/60 px-4 pt-4 pb-3 sm:gap-4 sm:px-6 sm:pt-5">
@@ -192,7 +193,8 @@ export function GlassModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -272,12 +274,12 @@ function ConfirmModalBody({
             type="button"
             onClick={handleConfirm}
             disabled={pending}
-            className={`min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`min-h-10 cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               confirmVariant === "danger"
                 ? "bg-rose-600 hover:bg-rose-700 shadow-rose-600/20"
                 : confirmVariant === "warning"
-                  ? "bg-amber-600 hover:bg-amber-700 shadow-amber-600/20"
-                  : "bg-brand-600 hover:bg-brand-700 shadow-brand-600/20"
+                  ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/20"
+                  : "bg-[#0095FF] hover:bg-[#1E40AF] shadow-[#0095FF]/20"
             }`}
           >
             {pending ? "Memproses..." : confirmLabel}
@@ -287,12 +289,12 @@ function ConfirmModalBody({
     >
       <div className="flex flex-col items-center text-center py-2">
         <span
-          className={`grid size-14 place-items-center rounded-2xl ${
+          className={`grid size-14 place-items-center rounded-full ${
             confirmVariant === "danger"
-              ? "bg-rose-50 text-rose-600 border border-rose-200/60"
+              ? "bg-rose-50 text-rose-600 border border-rose-200/70"
               : confirmVariant === "warning"
-                ? "bg-amber-50 text-amber-600 border border-amber-200/60"
-                : "bg-brand-50 text-brand-600 border border-brand-200/60"
+                ? "bg-amber-50 text-amber-600 border border-amber-200/70"
+                : "bg-blue-50 text-[#1E40AF] border border-blue-200/70"
           }`}
         >
           <Icon name="alert" className="size-7" />

@@ -9,7 +9,7 @@ import { sessionStore } from "@/lib/auth/session";
 import { ROLE_META, type Role } from "@/lib/roles";
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-white py-3 pl-11 pr-12 text-sm text-ink placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70";
+  "w-full rounded-xl border border-slate-200 bg-slate-50/60 py-3.5 pl-11 pr-12 text-sm text-[#0F2A5A] placeholder:text-slate-400 transition-all focus:border-[#1E40AF] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1E40AF]/12 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-70";
 
 function getLoginError(error: unknown): string {
   if (error instanceof ApiRequestError) {
@@ -82,8 +82,8 @@ export function LoginForm() {
 
   if (sessionRole === "loading") {
     return (
-      <p role="status" className="flex min-h-52 items-center justify-center gap-3 text-sm font-medium text-muted">
-        <span className="size-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" aria-hidden="true" />
+      <p role="status" className="flex min-h-48 items-center justify-center gap-3 text-sm font-medium text-slate-500">
+        <span className="size-5 animate-spin rounded-full border-2 border-blue-200 border-t-[#1E40AF]" aria-hidden="true" />
         Memeriksa sesi…
       </p>
     );
@@ -91,12 +91,19 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      <div className="space-y-2">
-        <label htmlFor="login-email" className="block text-sm font-semibold text-ink">
+      <div className="animate-fadeInUp space-y-2" style={{ animationDelay: "150ms" }}>
+        <label htmlFor="login-email" className="block text-xs font-bold uppercase tracking-wider text-slate-600">
           Email
         </label>
         <div className="relative">
-          <svg className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <svg
+            className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+          >
             <rect x="3" y="5" width="18" height="14" rx="3" />
             <path d="m4 7 8 6 8-6" />
           </svg>
@@ -107,9 +114,12 @@ export function LoginForm() {
             autoComplete="username"
             inputMode="email"
             value={email}
-            onChange={(event) => { setEmail(event.target.value); setError(null); }}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setError(null);
+            }}
             disabled={submitting}
-            placeholder="nama@contoh.com"
+            placeholder="nama@sahabatalfary.id"
             aria-describedby={error ? "login-error" : undefined}
             aria-invalid={Boolean(error)}
             className={inputClass}
@@ -117,12 +127,19 @@ export function LoginForm() {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
-          Kata sandi
+      <div className="animate-fadeInUp space-y-2" style={{ animationDelay: "180ms" }}>
+        <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+          Password
         </label>
         <div className="relative">
-          <svg className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <svg
+            className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+          >
             <rect x="4" y="10" width="16" height="11" rx="2.5" />
             <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
           </svg>
@@ -132,7 +149,10 @@ export function LoginForm() {
             type={passwordVisible ? "text" : "password"}
             autoComplete="current-password"
             value={password}
-            onChange={(event) => { setPassword(event.target.value); setError(null); }}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setError(null);
+            }}
             disabled={submitting}
             placeholder="Masukkan kata sandi"
             aria-describedby={error ? "login-error" : undefined}
@@ -145,7 +165,7 @@ export function LoginForm() {
             disabled={submitting}
             aria-label={passwordVisible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
             aria-pressed={passwordVisible}
-            className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-400 transition hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 disabled:cursor-not-allowed"
+            className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-r-xl text-slate-400 transition hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E40AF] disabled:cursor-not-allowed"
           >
             {passwordVisible ? (
               <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -160,10 +180,23 @@ export function LoginForm() {
             )}
           </button>
         </div>
+
+        <div className="flex justify-end pt-0.5">
+          <Link
+            href="/reset-password"
+            className="text-xs font-semibold text-[#1E40AF] transition-colors hover:text-[#0F2A5A] hover:underline"
+          >
+            Lupa Password?
+          </Link>
+        </div>
       </div>
 
       {error ? (
-        <p id="login-error" role="alert" className="flex gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm leading-5 text-red-700">
+        <p
+          id="login-error"
+          role="alert"
+          className="animate-scaleIn flex gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-medium leading-5 text-rose-700"
+        >
           <svg className="mt-0.5 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 8v5m0 3h.01" />
@@ -172,38 +205,27 @@ export function LoginForm() {
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 disabled:cursor-wait disabled:bg-brand-400"
-      >
-        {submitting ? (
-          <>
-            <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
-            Memeriksa akun…
-          </>
-        ) : (
-          <>
-            Masuk ke dashboard
-            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M5 12h14m-6-6 6 6-6 6" />
-            </svg>
-          </>
-        )}
-      </button>
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-muted">Lupa kata sandi akun?</span>
-        <Link
-          href="/reset-password"
-          className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+      <div className="animate-fadeInUp pt-1" style={{ animationDelay: "220ms" }}>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#1E40AF] to-[#2563EB] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#1E40AF]/25 transition-all hover:-translate-y-0.5 hover:from-[#0F2A5A] hover:to-[#1E40AF] hover:shadow-xl hover:shadow-[#0F2A5A]/25 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
         >
-          Reset Kata Sandi &rarr;
-        </Link>
+          {submitting ? (
+            <>
+              <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+              Memeriksa akun…
+            </>
+          ) : (
+            <>
+              Masuk
+              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </>
+          )}
+        </button>
       </div>
-
-      <p className="text-center text-xs leading-5 text-muted">
-        Gunakan akun Admin atau Mentor yang telah terdaftar.
-      </p>
     </form>
   );
 }

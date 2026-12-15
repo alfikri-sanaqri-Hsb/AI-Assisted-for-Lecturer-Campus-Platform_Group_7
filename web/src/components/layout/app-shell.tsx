@@ -49,7 +49,7 @@ export function AppShell({
   const realAuth = isApiDomain("auth");
 
   return (
-    <div className="min-h-dvh text-ink font-sans selection:bg-brand-100 selection:text-brand-800">
+    <div className="relative min-h-dvh lg:flex lg:h-screen lg:overflow-hidden text-ink font-sans selection:bg-brand-100 selection:text-brand-800">
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-600 focus:shadow-glass"
@@ -71,7 +71,7 @@ export function AppShell({
         className="pointer-events-none fixed inset-0 z-30 bg-[#383B3F]/30 backdrop-blur-xs opacity-0 transition-opacity peer-checked:pointer-events-auto peer-checked:opacity-100 lg:hidden"
       />
 
-      <aside className="fixed inset-y-0 left-0 z-40 flex w-72 flex-col overflow-y-auto overscroll-contain scrollbar-thin bg-white/68 backdrop-blur-2xl shadow-[4px_0_24px_-8px_rgba(33,69,152,0.06)] ring-1 ring-white/70 transition-[transform,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full peer-checked:max-lg:visible peer-checked:max-lg:translate-x-0">
+      <aside className="fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col overflow-y-auto overscroll-contain scrollbar-thin bg-white/80 backdrop-blur-2xl shadow-[4px_0_24px_-8px_rgba(33,69,152,0.08)] ring-1 ring-white/80 transition-[transform,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full peer-checked:max-lg:visible peer-checked:max-lg:translate-x-0 lg:static lg:inset-auto lg:h-full lg:translate-x-0 lg:visible">
         <div className="flex h-16 shrink-0 items-center justify-between gap-3 px-5">
           <div className="flex items-center gap-3">
             {/* Logo Resmi Sahabat Alfary */}
@@ -147,8 +147,8 @@ export function AppShell({
         ) : null}
       </aside>
 
-      <div className="app-main lg:pl-72">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-white/62 backdrop-blur-xl shadow-[0_4px_20px_-6px_rgba(33,69,152,0.05)] px-4 sm:px-6 lg:px-8">
+      <div className="app-main relative z-10 flex min-h-dvh flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 bg-white/75 backdrop-blur-xl shadow-[0_4px_20px_-6px_rgba(33,69,152,0.05)] px-4 sm:px-6 lg:px-8">
           <label
             htmlFor="nav-toggle"
             className="menu-button -ml-1 grid size-10 cursor-pointer place-items-center rounded-xl text-ink hover:bg-surface/80 lg:hidden"
@@ -184,7 +184,7 @@ export function AppShell({
 
         <main
           id="konten-utama"
-          className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
           {children}
         </main>

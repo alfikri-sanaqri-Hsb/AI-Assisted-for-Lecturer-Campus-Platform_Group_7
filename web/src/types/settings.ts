@@ -1,3 +1,5 @@
+import type { MentorPermissions } from "./mentor";
+
 export interface AdminSettings {
   platformName: string;
   academicYear: string;
@@ -21,4 +23,5 @@ export interface MentorProfile {
   availabilityNotes: string;
   rating: number | null;
   totalStudentsAssisted: number | null;
+  permissions?: MentorPermissions;
 }

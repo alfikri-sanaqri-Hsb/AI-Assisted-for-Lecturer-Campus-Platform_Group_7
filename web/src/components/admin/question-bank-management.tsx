@@ -7,7 +7,7 @@ import {
   contentStatusFilterOptions,
   contentStatusLabel,
 } from "@/components/ui/data-table/content-status-badge";
-import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { BatchQuestionModal } from "@/components/shared/batch-question-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
@@ -34,6 +34,10 @@ export function AdminQuestionBankManagement() {
 
   // Modal Detail Lengkap Soal (Teks, Opsi A-E, Pembahasan, Status Duplikasi)
   const [viewDetailItem, setViewDetailItem] = useState<QuestionBankItem | null>(null);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    item: QuestionBankItem;
+    action: "publish" | "deactivate";
+  } | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
 
@@ -468,11 +472,11 @@ export function AdminQuestionBankManagement() {
               {(item.status === "APPROVED" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
                 <button
                   type="button"
-                  onClick={() => void handlePublish(item)}
+                  onClick={() => setStatusConfirm({ item, action: "publish" })}
                   disabled={busy}
                   aria-busy={busy || undefined}
                   title="Terbitkan ke Aplikasi"
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Icon name="check" className="size-3.5" />
                   <span>Terbitkan</span>
@@ -482,11 +486,11 @@ export function AdminQuestionBankManagement() {
               {item.status === "PUBLISHED" && (
                 <button
                   type="button"
-                  onClick={() => void handleDeactivate(item)}
+                  onClick={() => setStatusConfirm({ item, action: "deactivate" })}
                   disabled={busy}
                   aria-busy={busy || undefined}
                   title="Nonaktifkan Soal (Tanpa Mengubah Naskah Asli)"
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Icon name="trash" className="size-3" />
                   <span>Nonaktifkan</span>
@@ -667,6 +671,33 @@ export function AdminQuestionBankManagement() {
           </div>
         </form>
       </GlassModal>
+      <ConfirmModal
+        isOpen={!!statusConfirm}
+        onClose={() => setStatusConfirm(null)}
+        onConfirm={async () => {
+          if (!statusConfirm) return;
+          const res =
+            statusConfirm.action === "publish"
+              ? await handlePublish(statusConfirm.item)
+              : await handleDeactivate(statusConfirm.item);
+          if (res.ok) setStatusConfirm(null);
+          return res;
+        }}
+        title={
+          statusConfirm?.action === "publish"
+            ? "Terbitkan Butir Soal?"
+            : "Nonaktifkan Butir Soal?"
+        }
+        message={
+          statusConfirm?.action === "publish"
+            ? `Soal ${statusConfirm?.item.code || ""} akan diterbitkan dan aktif digunakan pada latihan/tryout siswa.`
+            : `Soal ${statusConfirm?.item.code || ""} akan dinonaktifkan sementara dari bank soal aktif.`
+        }
+        confirmLabel={
+          statusConfirm?.action === "publish" ? "Ya, Terbitkan" : "Ya, Nonaktifkan"
+        }
+        confirmVariant={statusConfirm?.action === "publish" ? "brand" : "warning"}
+      />
     </>
   );
 }

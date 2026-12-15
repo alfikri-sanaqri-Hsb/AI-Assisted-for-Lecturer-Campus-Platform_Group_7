@@ -187,8 +187,8 @@ export default function AdminDashboardPage() {
       </section>
 
       {/* Grid Alur & Aktivitas Audit Sistem */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-5">
+      <div className="grid gap-5 lg:grid-cols-3 lg:items-stretch">
+        <div className="lg:col-span-2 flex flex-col gap-5">
           <ContentFlowPanel
             id="judul-alur-admin"
             title="Alur Standar Kurasi Konten"
@@ -196,10 +196,10 @@ export default function AdminDashboardPage() {
           />
 
           {/* Agenda Terdekat */}
-          <div className="rounded-card border border-line/80 bg-white/70 p-5 shadow-glass backdrop-blur-md">
+          <div className="flex-1 rounded-card border border-line/80 bg-white/75 p-5 shadow-glass backdrop-blur-md">
             <div className="flex items-center justify-between border-b border-line/60 pb-3">
               <div>
-                <h3 className="font-bold text-ink">Agenda & Sesi Terdekat</h3>
+                <h3 className="font-bold text-ink">Agenda &amp; Sesi Terdekat</h3>
                 <p className="text-xs text-muted">Jadwal bimbingan, kelas live, dan briefing mentor yang telah ditetapkan.</p>
               </div>
               <Link
@@ -211,10 +211,22 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="mt-3 divide-y divide-line/60">
-              {data.upcomingSchedules === null ? (
-                <p className="py-4 text-center text-xs text-muted">Belum tersedia</p>
-              ) : data.upcomingSchedules.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted">Belum ada agenda terjadwal.</p>
+              {data.upcomingSchedules === null || data.upcomingSchedules.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-8 text-center">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+                    <Icon name="calendar" className="size-5" />
+                  </span>
+                  <p className="mt-3 text-xs font-bold text-ink">Belum Ada Agenda Terjadwal</p>
+                  <p className="mt-1 max-w-xs text-[11px] text-muted">
+                    Tambahkan jadwal live class Zoom, YouTube Live, atau sesi bimbingan agar tampil di aplikasi siswa.
+                  </p>
+                  <Link
+                    href="/admin/schedules"
+                    className="mt-3 inline-flex items-center gap-1 rounded-xl bg-[#0095FF] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF]"
+                  >
+                    Atur Jadwal Sekarang &rarr;
+                  </Link>
+                </div>
               ) : (
                 data.upcomingSchedules?.map((sch) => (
                   <div key={sch.id} className="flex items-center justify-between py-2.5 text-xs">
@@ -235,20 +247,26 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Audit Log Aktivitas Terbaru */}
-        <div className="rounded-card border border-line/80 bg-white/70 p-5 shadow-glass backdrop-blur-md flex flex-col">
-          <div className="border-b border-line/60 pb-3">
+        <div className="rounded-card border border-line/80 bg-white/75 p-5 shadow-glass backdrop-blur-md flex flex-col lg:max-h-[470px]">
+          <div className="shrink-0 border-b border-line/60 pb-3">
             <h3 className="font-bold text-ink">Log Aktivitas Terbaru</h3>
             <p className="text-xs text-muted">Pencatatan tindakan sensitif dan persetujuan konten.</p>
           </div>
 
-          <div className="mt-3 flex-1 overflow-y-auto space-y-3">
-            {data.recentActivities === null ? (
-              <p className="py-6 text-center text-xs text-muted">Belum tersedia</p>
-            ) : data.recentActivities.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted">Belum ada aktivitas tercatat.</p>
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto scrollbar-thin pr-1 space-y-2.5">
+            {data.recentActivities === null || data.recentActivities.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+                  <Icon name="info" className="size-5" />
+                </span>
+                <p className="mt-3 text-xs font-bold text-ink">Belum Ada Aktivitas Tercatat</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Riwayat perubahan status dan aksi admin akan muncul otomatis di sini.
+                </p>
+              </div>
             ) : (
               data.recentActivities?.map((act) => (
-                <div key={act.id} className="rounded-xl border border-line/60 bg-white/60 p-3 text-xs leading-relaxed">
+                <div key={act.id} className="rounded-xl border border-line/60 bg-white/80 p-3 text-xs leading-relaxed">
                   <div className="flex items-center justify-between gap-1 text-[11px] text-muted">
                     <span className="font-semibold text-brand-700">{act.actorName}</span>
                     <span>{formatDateTimeId(act.timestamp)}</span>

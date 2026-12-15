@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { notifyPopup } from "@/components/ui/app-feedback-provider";
 
 /**
  * Menjalankan aksi asinkron (setujui, tolak, terbitkan, ajukan, dan sejenisnya)
@@ -81,6 +82,7 @@ export function useActionRunner(successDurationMs = 3500) {
         await action();
         if (mounted.current && options.successMessage) {
           setNotice({ tone: "success", message: options.successMessage });
+          notifyPopup(options.successMessage, "success");
           timer.current = setTimeout(() => setNotice(null), successDurationMs);
         }
         return { ok: true };
@@ -88,6 +90,7 @@ export function useActionRunner(successDurationMs = 3500) {
         const message = toMessage(error);
         if (mounted.current && report === "page") {
           setNotice({ tone: "error", message });
+          notifyPopup(message, "error");
         }
         return { ok: false, error: message };
       } finally {

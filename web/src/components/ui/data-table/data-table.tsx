@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Icon } from "@/components/ui/icon";
 import { IS_MOCK_MODE } from "@/config/data-source";
+import { notifyPopup } from "@/components/ui/app-feedback-provider";
 import { ConfirmModal, FormModal, DetailModal } from "./table-modal";
 import type {
   ActionResult,
@@ -233,6 +234,7 @@ export function DataTable<T extends { id: RowId }>({
   const showToast = (message: string, tone: Toast["tone"] = "success") => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ message, tone });
+    notifyPopup(message, tone);
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   };
 

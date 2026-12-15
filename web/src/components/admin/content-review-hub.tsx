@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
-import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/async-state";
 import { contentReviewService, type UnifiedReviewItem } from "@/services";
@@ -22,6 +22,10 @@ export function AdminContentReviewHub() {
 
   // Modal Detail Telaah Konten & Audit
   const [detailTarget, setDetailTarget] = useState<UnifiedReviewItem | null>(null);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    item: UnifiedReviewItem;
+    action: "publish" | "deactivate";
+  } | null>(null);
 
   const loadData = async () => {
     try {
@@ -216,9 +220,9 @@ export function AdminContentReviewHub() {
             {(item.status === "APPROVED" || item.status === "DRAFT" || item.status === "DEACTIVATED" || item.status === "REJECTED") && (
               <button
                 type="button"
-                onClick={() => handlePublish(item)}
+                onClick={() => setStatusConfirm({ item, action: "publish" })}
                 title={item.status === "DEACTIVATED" ? "Aktifkan & Terbitkan Kembali" : "Terbitkan ke Aplikasi Siswa"}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors"
+                className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors"
               >
                 <Icon name="check" className="size-3.5" />
                 <span>{item.status === "DEACTIVATED" ? "Aktifkan" : "Terbitkan"}</span>
@@ -228,9 +232,9 @@ export function AdminContentReviewHub() {
             {item.status === "PUBLISHED" && (
               <button
                 type="button"
-                onClick={() => handleDeactivate(item)}
+                onClick={() => setStatusConfirm({ item, action: "deactivate" })}
                 title="Nonaktifkan Konten (Tanpa Mengubah Isi Asli)"
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors"
+                className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors"
               >
                 <Icon name="trash" className="size-3" />
                 <span>Nonaktifkan</span>
@@ -347,6 +351,33 @@ export function AdminContentReviewHub() {
           </div>
         </form>
       </GlassModal>
+      <ConfirmModal
+        isOpen={!!statusConfirm}
+        onClose={() => setStatusConfirm(null)}
+        onConfirm={async () => {
+          if (!statusConfirm) return;
+          if (statusConfirm.action === "publish") {
+            await handlePublish(statusConfirm.item);
+          } else {
+            await handleDeactivate(statusConfirm.item);
+          }
+          setStatusConfirm(null);
+        }}
+        title={
+          statusConfirm?.action === "publish"
+            ? "Terbitkan Konten ke Siswa?"
+            : "Nonaktifkan Konten?"
+        }
+        message={
+          statusConfirm?.action === "publish"
+            ? `Konten "${statusConfirm?.item.title || ""}" akan diterbitkan ke aplikasi siswa.`
+            : `Konten "${statusConfirm?.item.title || ""}" akan dinonaktifkan sementara dari aplikasi siswa.`
+        }
+        confirmLabel={
+          statusConfirm?.action === "publish" ? "Ya, Terbitkan" : "Ya, Nonaktifkan"
+        }
+        confirmVariant={statusConfirm?.action === "publish" ? "brand" : "warning"}
+      />
     </>
   );
 }
