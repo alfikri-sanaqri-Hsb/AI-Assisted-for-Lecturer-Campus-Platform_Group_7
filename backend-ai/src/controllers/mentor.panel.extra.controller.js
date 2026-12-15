@@ -76,7 +76,14 @@ const createTryout = handler(async (req, res) => {
   const title = v.str(req.body.title, 'title', { max: 150, required: true });
   const description = v.str(req.body.description, 'description', { max: 5000 });
   const durationMinutes = v.int(req.body.duration_minutes, 'duration_minutes', { min: 0, max: 1000 });
-  const id = await model.createMentorTryout({ title, description, duration_minutes: durationMinutes }, req.user.id);
+  const isPremium =
+    req.body.is_premium !== undefined
+      ? Boolean(req.body.is_premium)
+      : String(req.body.access_level || '').toLowerCase() === 'premium';
+  const id = await model.createMentorTryout(
+    { title, description, duration_minutes: durationMinutes, is_premium: isPremium },
+    req.user.id
+  );
   const t = await model.getTryoutDetail(id);
   res.status(201).json({ success: true, message: 'Draft paket tryout dibuat', data: t });
 });
@@ -87,7 +94,18 @@ const updateTryout = handler(async (req, res) => {
   const title = v.str(req.body.title, 'title', { max: 150, required: true });
   const description = v.str(req.body.description, 'description', { max: 5000 });
   const durationMinutes = v.int(req.body.duration_minutes, 'duration_minutes', { min: 0, max: 1000 });
-  await model.updateMentorTryout(id, { title, description, duration_minutes: durationMinutes });
+  const isPremium =
+    req.body.is_premium !== undefined
+      ? Boolean(req.body.is_premium)
+      : req.body.access_level !== undefined
+        ? String(req.body.access_level).toLowerCase() === 'premium'
+        : undefined;
+  await model.updateMentorTryout(id, {
+    title,
+    description,
+    duration_minutes: durationMinutes,
+    ...(isPremium !== undefined ? { is_premium: isPremium } : {}),
+  });
   const t = await model.getTryoutDetail(id);
   res.json({ success: true, message: 'Paket tryout diperbarui', data: t });
 });

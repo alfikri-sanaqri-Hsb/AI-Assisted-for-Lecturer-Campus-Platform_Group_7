@@ -42,6 +42,7 @@ router.put('/profile', extra.updateProfile);
 router.get('/videos', content.listMentorVideos);
 router.post('/videos', content.createMentorVideo);
 router.put('/videos/:id', content.updateMentorVideo);
+router.post('/videos/:id/submit', content.submitMentorVideo);
 router.delete('/videos/:id', content.deleteMentorVideo);
 
 module.exports = router;

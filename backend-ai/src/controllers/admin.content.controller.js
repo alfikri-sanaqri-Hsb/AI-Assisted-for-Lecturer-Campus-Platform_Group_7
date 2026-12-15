@@ -169,10 +169,16 @@ const deleteMentorVideo = handler(async (req, res) => {
   res.json({ success: true, message: 'Video dihapus', data: { id } });
 });
 
+const submitMentorVideo = handler(async (req, res) => {
+  const id = v.id(req.params.id);
+  if (!(await model.submitVideo(id, req.user.id))) throw notFound('Video');
+  res.json({ success: true, message: 'Video diajukan ke admin untuk ditinjau', data: { id, status: 'pending_review' } });
+});
+
 module.exports = {
   applyAction,
   listMaterials, listContentReview, getMaterial, createMaterial, updateMaterial, deleteMaterial,
   reviewMaterial, publishMaterial, unpublishMaterial,
   listVideos, createVideo, updateVideo, deleteVideo,
-  listMentorVideos, createMentorVideo, updateMentorVideo, deleteMentorVideo,
+  listMentorVideos, createMentorVideo, updateMentorVideo, deleteMentorVideo, submitMentorVideo,
 };
