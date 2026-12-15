@@ -56,23 +56,26 @@ export function ActionAlert({
   return (
     <div
       role={isError ? "alert" : "status"}
-      className={`mb-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${
+      className={`animate-scaleIn mb-4 flex items-center gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-md backdrop-blur-md ${
         isError
-          ? "border-rose-200 bg-rose-50 text-rose-800"
-          : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          ? "border-rose-200 bg-rose-50/95 text-rose-800 shadow-rose-500/10"
+          : "border-blue-200/80 bg-white/95 text-[#0F2A5A] shadow-[#1E40AF]/10"
       }`}
     >
-      <Icon
-        name={isError ? "alert" : "check"}
-        className={`mt-0.5 size-4 shrink-0 ${isError ? "text-rose-600" : "text-emerald-600"}`}
-      />
-      <p className="min-w-0 flex-1 break-words font-medium">{message}</p>
+      <span
+        className={`grid size-8 shrink-0 place-items-center rounded-full ${
+          isError ? "bg-rose-100 text-rose-600" : "bg-emerald-100 text-emerald-700"
+        }`}
+      >
+        <Icon name={isError ? "alert" : "check"} className="size-4" />
+      </span>
+      <p className="min-w-0 flex-1 break-words font-semibold">{message}</p>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Tutup pemberitahuan"
-          className="shrink-0 rounded-md p-0.5 opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"
+          className="shrink-0 cursor-pointer rounded-lg p-1 opacity-70 transition-opacity hover:bg-slate-100 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"
         >
           <Icon name="close" className="size-3.5" />
         </button>

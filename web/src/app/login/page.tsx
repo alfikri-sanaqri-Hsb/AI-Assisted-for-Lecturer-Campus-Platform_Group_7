@@ -1,112 +1,140 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/login-form";
+import { InteractiveStudyBg } from "@/components/ui/interactive-study-bg";
 
 export const metadata: Metadata = {
   title: "Masuk — Sahabat Alfary",
-  description: "Masuk ke dashboard Admin atau Mentor Sahabat Alfary.",
+  description: "Masuk ke Panel Admin & Mentor Sahabat Alfary.",
 };
-
-function BrandLogo() {
-  return (
-    <div className="inline-flex items-center rounded-2xl bg-white px-3.5 py-2 shadow-sm ring-1 ring-brand-100/80">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/images/logo-web.jpeg"
-        alt="Sahabat Alfary — Platform Belajar UTBK"
-        className="h-9 w-auto object-contain sm:h-10"
-      />
-    </div>
-  );
-}
 
 export default function LoginPage() {
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden bg-[#f4f8ff] font-sans text-ink">
-      <div className="pointer-events-none absolute -left-40 -top-40 -z-10 size-[30rem] rounded-full bg-brand-200/40 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute -bottom-52 -right-40 -z-10 size-[34rem] rounded-full bg-sky-100/80 blur-3xl" aria-hidden="true" />
+    <div className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-gradient-to-br from-[#E0F2FE] via-[#F0F9FF] to-[#FFFFFF] px-4 py-8 font-sans text-ink sm:px-6 lg:px-8">
+      {/* Frosted Blue-White Glass Waves & Soft Radial Glows */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/auth-bg-waves.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-20 size-full object-cover opacity-55"
+      />
+      <div
+        className="pointer-events-none absolute -left-32 -top-32 -z-10 size-[30rem] rounded-full bg-[#38BDF8]/25 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -bottom-36 -right-28 -z-10 size-[34rem] rounded-full bg-[#60A5FA]/25 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/3 -z-10 size-[24rem] -translate-x-1/2 rounded-full bg-white/70 blur-3xl"
+        aria-hidden="true"
+      />
 
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10 lg:py-7">
-        <BrandLogo />
-        <span className="hidden rounded-full border border-brand-100 bg-white/70 px-3.5 py-2 text-xs font-semibold text-brand-700 shadow-sm sm:inline-flex">
-          Dashboard Admin &amp; Mentor
-        </span>
-      </header>
+      <InteractiveStudyBg />
 
-      <main className="mx-auto grid w-full max-w-7xl gap-10 px-5 pb-10 pt-3 sm:px-8 lg:min-h-[calc(100dvh-104px)] lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:px-10 lg:pb-16 lg:pt-0">
-        <section className="mx-auto hidden w-full max-w-xl lg:block" aria-labelledby="welcome-heading">
-          <span className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-white/75 px-3.5 py-2 text-xs font-bold text-brand-700 shadow-sm">
-            <span className="size-2 rounded-full bg-brand-500" aria-hidden="true" />
-            Ruang belajar Sahabat Alfary
-          </span>
-          <h1 id="welcome-heading" className="mt-6 max-w-lg text-4xl font-extrabold leading-[1.12] tracking-tight text-ink xl:text-5xl">
-            Selamat Datang Kembali!
-          </h1>
-          <p className="mt-5 max-w-lg text-base leading-7 text-muted xl:text-lg">
-            Kelola pembelajaran dan aktivitas akademik bersama Sahabat Alfary.
-          </p>
+      {/* Floating Rounded Split-Card (Glassmorphism Putih Bersih) */}
+      <main className="relative z-10 w-full max-w-5xl overflow-hidden rounded-3xl border border-white/70 bg-white/80 p-2.5 shadow-[0_20px_60px_-15px_rgba(15,42,90,0.12)] backdrop-blur-2xl lg:grid lg:grid-cols-2">
+        {/* Panel Kiri: Hero Showcase Gradien Navy-Biru */}
+        <section
+          aria-label="Identitas Sahabat Alfary"
+          className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F2A5A] via-[#1E40AF] to-[#0284C7] p-8 text-white sm:p-10"
+        >
+          {/* Aksen Cahaya Melengkung */}
+          <div
+            className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-sky-300/20 blur-3xl"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute -bottom-24 -left-16 size-80 rounded-full bg-[#0F2A5A]/50 blur-3xl"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute -right-12 bottom-10 size-48 rounded-full border-[24px] border-white/10"
+            aria-hidden="true"
+          />
 
-          <div className="relative mt-10 max-w-lg">
-            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-brand-200/60 via-white/50 to-sky-100/70 blur-xl" aria-hidden="true" />
-            <div className="relative overflow-hidden rounded-[1.75rem] border border-white/90 bg-white/75 p-6 shadow-glass backdrop-blur-xl xl:p-7">
-              <div className="absolute -right-10 -top-12 size-40 rounded-full border-[24px] border-brand-50" aria-hidden="true" />
-              <div className="relative flex items-start gap-4">
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                  <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                    <path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H20v16H5.5A2.5 2.5 0 0 0 3 21.5v-16Z" />
-                    <path d="M3 17.5A2.5 2.5 0 0 1 5.5 15H20M8 7h7M8 10h5" />
-                  </svg>
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-ink">Satu ruang untuk mendampingi belajar</p>
-                  <p className="mt-1.5 max-w-xs text-sm leading-6 text-muted">
-                    Materi, latihan UTBK, dan kegiatan mentoring tertata dalam satu dashboard.
-                  </p>
-                </div>
-              </div>
-              <div className="relative mt-7 grid grid-cols-3 gap-3 border-t border-line/80 pt-5">
-                <div className="rounded-xl bg-brand-50/80 px-3 py-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-700">Belajar</p>
-                  <p className="mt-1 text-xs font-semibold text-ink">Terarah</p>
-                </div>
-                <div className="rounded-xl bg-sky-50 px-3 py-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-700">Latihan</p>
-                  <p className="mt-1 text-xs font-semibold text-ink">Konsisten</p>
-                </div>
-                <div className="rounded-xl bg-indigo-50/70 px-3 py-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-brand-700">Mentoring</p>
-                  <p className="mt-1 text-xs font-semibold text-ink">Kolaboratif</p>
-                </div>
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-50 backdrop-blur-md">
+              <span className="size-2 rounded-full bg-sky-300" aria-hidden="true" />
+              Dashboard Akademik Terpadu
+            </span>
+          </div>
+
+          {/* Focal Point: Logo Besar Beranimasi Melayang */}
+          <div className="relative my-10 flex flex-col items-center text-center lg:my-12">
+            <div className="relative animate-scaleIn">
+              <div
+                className="pointer-events-none absolute -inset-6 rounded-full bg-sky-300/35 blur-2xl"
+                aria-hidden="true"
+              />
+              <div className="animate-floatSlow relative grid size-32 place-items-center rounded-[2rem] bg-white/95 p-4 shadow-2xl shadow-[#0F2A5A]/30 ring-4 ring-white/25 backdrop-blur-md sm:size-36">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/logo-icon.png"
+                  alt="Logo Sahabat Alfary"
+                  className="size-full object-contain"
+                />
               </div>
             </div>
+
+            <h2 className="mt-7 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Sahabat Alfary
+            </h2>
+            <p className="mt-2 max-w-xs text-sm leading-relaxed text-blue-100/90">
+              Platform Belajar UTBK — Kelola materi, bank soal, tryout, dan bimbingan siswa dalam satu ruang terpadu.
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+              <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-blue-50 backdrop-blur-sm">
+                Kurasi Konten &amp; TryOut
+              </span>
+              <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-blue-50 backdrop-blur-sm">
+                Monitoring Progres Siswa
+              </span>
+            </div>
           </div>
-          <p className="mt-8 text-xs font-medium text-slate-400">Mendampingi langkahmu menuju kampus impian.</p>
+
+          <p className="relative text-center text-xs font-medium text-blue-100/75 lg:text-left">
+            &copy; 2026 Sahabat Alfary &middot; Panel Admin &amp; Mentor
+          </p>
         </section>
 
-        <section className="mx-auto w-full max-w-md lg:max-w-[29rem]" aria-labelledby="login-heading">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand-100 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-brand-700 shadow-sm sm:hidden">
-            <span className="size-2 rounded-full bg-brand-500" aria-hidden="true" />
-            Dashboard Admin &amp; Mentor
-          </div>
-          <div className="rounded-[1.75rem] border border-white bg-white p-6 shadow-[0_24px_70px_-28px_rgba(31,58,125,0.25)] sm:p-8 lg:p-9">
-            <div className="mb-7">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-600">Area pengelola</p>
-              <h2 id="login-heading" className="mt-2 text-2xl font-extrabold tracking-tight text-ink sm:text-[1.75rem]">
-                Masuk ke Dashboard
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Silakan masuk menggunakan akun Admin atau Mentor Anda.
+        {/* Panel Kanan: Form Bersih dengan Staggered Animation */}
+        <section
+          aria-labelledby="login-heading"
+          className="flex flex-col justify-center rounded-2xl bg-white/75 px-5 py-8 backdrop-blur-md sm:px-10 sm:py-10 lg:px-12 lg:py-12"
+        >
+          <div className="mx-auto w-full max-w-md">
+            <div
+              className="animate-fadeInUp mb-5 flex items-center overflow-hidden rounded-xl bg-white"
+              style={{ animationDelay: "50ms" }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo-web.jpeg"
+                alt="Sahabat Alfary — Platform Belajar UTBK"
+                className="h-16 w-auto origin-left scale-125 object-contain sm:h-20"
+              />
+            </div>
+
+            <div
+              className="animate-fadeInUp mb-7"
+              style={{ animationDelay: "100ms" }}
+            >
+              <h1
+                id="login-heading"
+                className="text-2xl font-extrabold tracking-tight text-[#0F2A5A] sm:text-3xl"
+              >
+                Halo! Selamat Datang
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                Masuk ke Panel Admin &amp; Mentor Sahabat Alfary
               </p>
             </div>
+
             <LoginForm />
-            <div className="mt-7 flex items-center justify-center gap-2 border-t border-line/80 pt-5 text-xs text-slate-400">
-              <svg className="size-4 text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M12 3 4.5 6v5.3c0 4.4 3.2 7.7 7.5 9.7 4.3-2 7.5-5.3 7.5-9.7V6L12 3Z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-              Akses aman untuk tim Admin dan Mentor
-            </div>
           </div>
-          <p className="mt-5 text-center text-xs text-slate-400">© Sahabat Alfary · Platform persiapan UTBK-SNBT</p>
         </section>
       </main>
     </div>

@@ -8,9 +8,11 @@ import { authService } from "@/lib/auth/auth-service";
 import { LOGIN_PATH } from "@/lib/auth/access";
 import { isApiDomain } from "@/config/data-source";
 import { ROLE_META, type Role } from "@/lib/roles";
+import { useConfirmDialog } from "@/components/ui/app-feedback-provider";
 
 export function SessionIdentity({ role }: { role: Role }) {
   const router = useRouter();
+  const confirm = useConfirmDialog();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const realAuth = isApiDomain("auth");
@@ -54,8 +56,16 @@ export function SessionIdentity({ role }: { role: Role }) {
     };
   }, [open]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setOpen(false);
+    const ok = await confirm({
+      title: "Keluar dari Dashboard?",
+      message:
+        "Sesi login Anda akan diakhiri dan Anda perlu masuk kembali untuk mengakses panel Sahabat Alfary.",
+      confirmLabel: "Ya, Keluar",
+      variant: "danger",
+    });
+    if (!ok) return;
     authService.logout();
     if (typeof window !== "undefined") {
       window.location.assign(LOGIN_PATH);

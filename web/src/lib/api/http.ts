@@ -157,6 +157,7 @@ export function assertDocumentedBackendRequest(
   const known =
     (path === "/auth/login" && verb === "POST") ||
     (path === "/auth/password-reset/request" && verb === "POST") ||
+    (path === "/auth/password-reset/verify" && verb === "POST") ||
     (path === "/auth/password-reset/confirm" && verb === "POST") ||
     (path === "/users/dashboard" && verb === "GET") ||
     (path === "/users/profile" && verb === "PUT") ||

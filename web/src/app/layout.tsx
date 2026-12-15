@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AppFeedbackProvider } from "@/components/ui/app-feedback-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default function RootLayout({
         className="min-h-full flex flex-col font-sans bg-surface text-ink"
         suppressHydrationWarning
       >
-        {children}
+        <AppFeedbackProvider>{children}</AppFeedbackProvider>
       </body>
     </html>
   );

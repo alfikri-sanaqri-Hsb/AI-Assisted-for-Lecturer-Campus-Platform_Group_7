@@ -250,6 +250,32 @@ export function MentorProfileView() {
             <p className="font-semibold text-brand-800">Spesialisasi Subtes UTBK:</p>
             <p className="mt-0.5">{profile.subject || "Belum diatur oleh Admin"}</p>
           </div>
+
+          {profile.permissions && (
+            <div className="mt-4 text-left rounded-xl bg-white/80 border border-line/70 p-3 text-xs">
+              <p className="font-semibold text-ink mb-2">Kewenangan Konten Akademik (4 Fitur):</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { label: "Materi Pembelajaran", active: profile.permissions.canCreateMaterials },
+                  { label: "Bank Soal", active: profile.permissions.canCreateQuestions },
+                  { label: "Paket TryOut", active: profile.permissions.canCreateTryouts },
+                  { label: "Video Pembelajaran", active: Boolean(profile.permissions.canManageVideos) },
+                ].map((perm) => (
+                  <div
+                    key={perm.label}
+                    className={`flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold border ${
+                      perm.active
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200/80"
+                        : "bg-slate-50 text-slate-500 border-slate-200/80"
+                    }`}
+                  >
+                    <span className="truncate">{perm.label}</span>
+                    <span className="shrink-0">{perm.active ? "✓" : "—"}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Form Ubah Password */}

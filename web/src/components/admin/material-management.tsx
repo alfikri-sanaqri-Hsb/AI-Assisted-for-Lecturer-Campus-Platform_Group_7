@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
-import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { MaterialFormModal, type MaterialFormPayload } from "@/components/shared/material-form-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState, LoadingState } from "@/components/ui/async-state";
@@ -28,6 +28,10 @@ export function AdminMaterialManagement() {
 
   // Modal Detail Isi Materi
   const [viewItem, setViewItem] = useState<LearningMaterial | null>(null);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    item: LearningMaterial;
+    action: "publish" | "deactivate";
+  } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<LearningMaterial | null>(null);
 
@@ -447,10 +451,10 @@ export function AdminMaterialManagement() {
               {(item.status === "APPROVED" || item.status === "DEACTIVATED") && (
                 <button
                   type="button"
-                  onClick={() => void handlePublish(item)}
+                  onClick={() => setStatusConfirm({ item, action: "publish" })}
                   disabled={busy}
                   title="Terbitkan ke Siswa"
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:opacity-50"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:opacity-50"
                 >
                   <Icon name="check" className="size-3.5" />
                   <span>Terbitkan</span>
@@ -460,10 +464,10 @@ export function AdminMaterialManagement() {
               {item.status === "PUBLISHED" && (
                 <button
                   type="button"
-                  onClick={() => void handleDeactivate(item)}
+                  onClick={() => setStatusConfirm({ item, action: "deactivate" })}
                   disabled={busy}
                   title="Nonaktifkan Materi (Tanpa Mengubah Isi Asli)"
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:opacity-50"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:opacity-50"
                 >
                   <Icon name="trash" className="size-3" />
                   <span>Nonaktifkan</span>
@@ -600,6 +604,33 @@ export function AdminMaterialManagement() {
           </div>
         </div>
       </GlassModal>
+      <ConfirmModal
+        isOpen={!!statusConfirm}
+        onClose={() => setStatusConfirm(null)}
+        onConfirm={async () => {
+          if (!statusConfirm) return;
+          const res =
+            statusConfirm.action === "publish"
+              ? await handlePublish(statusConfirm.item)
+              : await handleDeactivate(statusConfirm.item);
+          if (res.ok) setStatusConfirm(null);
+          return res;
+        }}
+        title={
+          statusConfirm?.action === "publish"
+            ? "Terbitkan Materi Pembelajaran?"
+            : "Nonaktifkan Materi Pembelajaran?"
+        }
+        message={
+          statusConfirm?.action === "publish"
+            ? `Materi "${statusConfirm?.item.title || ""}" akan diterbitkan dan tampil di aplikasi siswa.`
+            : `Materi "${statusConfirm?.item.title || ""}" akan dinonaktifkan sementara dari aplikasi siswa.`
+        }
+        confirmLabel={
+          statusConfirm?.action === "publish" ? "Ya, Terbitkan" : "Ya, Nonaktifkan"
+        }
+        confirmVariant={statusConfirm?.action === "publish" ? "brand" : "warning"}
+      />
     </>
   );
 }

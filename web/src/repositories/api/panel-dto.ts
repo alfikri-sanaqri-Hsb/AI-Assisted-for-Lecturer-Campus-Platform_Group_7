@@ -308,6 +308,7 @@ export function mapMentorProfile(raw: unknown): MentorProfile {
     availabilityNotes: str(r.availabilityNotes),
     rating: nullableNum(r.rating),
     totalStudentsAssisted: num(r.totalStudentsAssisted),
+    permissions: r.permissions ? parsePermissions(r.permissions) : undefined,
   };
 }
 

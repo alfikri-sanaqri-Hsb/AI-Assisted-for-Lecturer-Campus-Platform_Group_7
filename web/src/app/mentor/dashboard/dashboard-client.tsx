@@ -10,18 +10,26 @@ import { StatSection } from "@/components/dashboard/stat-section";
 import { ContentFlowPanel } from "@/components/dashboard/content-flow-panel";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { dashboardService } from "@/services";
+import { dashboardService, settingsService } from "@/services";
+import type { MentorPermissions } from "@/types";
 import { sessionStore } from "@/lib/auth/session";
 import { ACTIVE_MOCK_MENTOR } from "@/config/mock-identities";
 
 export default function MentorDashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof dashboardService.getMentorDashboardMetrics>> | null>(null);
+  const [permissions, setPermissions] = useState<MentorPermissions | null>(null);
   const [error, setError] = useState(false);
   const [showAuthorityModal, setShowAuthorityModal] = useState(false);
 
   const loadMetrics = useCallback(() => {
     const mentorId = String(sessionStore.get()?.id ?? ACTIVE_MOCK_MENTOR.id);
     dashboardService.getMentorDashboardMetrics(mentorId).then(setData).catch(() => setError(true));
+    settingsService
+      .getMentorProfile(mentorId)
+      .then((profile) => {
+        if (profile.permissions) setPermissions(profile.permissions);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -81,9 +89,9 @@ export default function MentorDashboardPage() {
             <Icon name="info" className="size-4" />
           </span>
           <div>
-            <p className="font-semibold text-ink">Kewenangan Pembuatan Materi, Bank Soal &amp; Paket TryOut</p>
+            <p className="font-semibold text-ink">Kewenangan Pembuatan Materi, Video Pembelajaran, Bank Soal &amp; Paket TryOut</p>
             <p className="text-muted">
-              Akses pembuatan konten akademik diatur oleh Administrator. Ajukan materi, soal, atau tryout untuk ditinjau sebelum terbit.
+              Akses pembuatan konten akademik (4 fitur) diatur oleh Administrator. Ajukan materi, video, soal, atau tryout untuk ditinjau sebelum terbit.
             </p>
           </div>
         </div>
@@ -114,7 +122,7 @@ export default function MentorDashboardPage() {
         <h2 id="modul-cepat-mentor" className="text-base font-bold text-ink">
           Pusat Kerja Akademik
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Link
             href="/mentor/materials"
             className="group flex flex-col justify-between rounded-card border border-line/80 bg-white/70 p-4 shadow-glass transition-all hover:bg-white hover:shadow-md"
@@ -131,7 +139,27 @@ export default function MentorDashboardPage() {
               </div>
             </div>
             <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
-              Susun & Ajukan Materi &rarr;
+              Susun &amp; Ajukan Materi &rarr;
+            </span>
+          </Link>
+
+          <Link
+            href="/mentor/videos"
+            className="group flex flex-col justify-between rounded-card border border-line/80 bg-white/70 p-4 shadow-glass transition-all hover:bg-white hover:shadow-md"
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 border border-brand-100 group-hover:scale-105 transition-transform">
+                <Icon name="eye" className="size-5" />
+              </span>
+              <div>
+                <p className="font-semibold text-ink group-hover:text-brand-600 transition-colors">
+                  Video Pembelajaran
+                </p>
+                <p className="text-xs text-muted">Video YouTube Gratis &amp; Premium</p>
+              </div>
+            </div>
+            <span className="mt-3 text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
+              Kelola Video Materi &rarr;
             </span>
           </Link>
 
@@ -198,8 +226,8 @@ export default function MentorDashboardPage() {
       </section>
 
       {/* Grid Alur & Sesi Mentoring */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-5">
+      <div className="grid gap-5 lg:grid-cols-3 lg:items-stretch">
+        <div className="lg:col-span-2 flex flex-col gap-5">
           <ContentFlowPanel
             id="judul-alur-mentor"
             title="Alur Pengajuan & Kurasi Konten"
@@ -207,7 +235,7 @@ export default function MentorDashboardPage() {
           />
 
           {/* Semua Jadwal Sesi Mentor */}
-          <div className="glass-container rounded-card p-5">
+          <div className="glass-container flex-1 rounded-card p-5">
             <div className="flex items-center justify-between pb-3">
               <div>
                 <h3 className="font-bold text-ink">Semua Jadwal Sesi Saya</h3>
@@ -222,10 +250,16 @@ export default function MentorDashboardPage() {
             </div>
 
             <div className="mt-2 space-y-2">
-              {data.upcomingSchedules === null ? (
-                <p className="py-4 text-center text-xs text-muted">Belum tersedia</p>
-              ) : data.upcomingSchedules.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted">Belum ada jadwal sesi yang ditetapkan untuk Anda.</p>
+              {data.upcomingSchedules === null || data.upcomingSchedules.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-8 text-center">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+                    <Icon name="calendar" className="size-5" />
+                  </span>
+                  <p className="mt-3 text-xs font-bold text-ink">Belum Ada Jadwal Sesi</p>
+                  <p className="mt-1 max-w-xs text-[11px] text-muted">
+                    Jadwal live class atau bimbingan yang ditugaskan oleh Administrator akan tampil otomatis di sini.
+                  </p>
+                </div>
               ) : (
                 data.upcomingSchedules?.map((sch) => (
                   <div key={sch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/60 px-3.5 py-2.5 text-xs ring-1 ring-white/80">
@@ -258,7 +292,7 @@ export default function MentorDashboardPage() {
         </div>
 
         {/* Notifikasi Perlu Revisi */}
-        <div className="rounded-card border border-line/80 bg-white/70 p-5 shadow-glass backdrop-blur-md flex flex-col">
+        <div className="rounded-card border border-line/80 bg-white/75 p-5 shadow-glass backdrop-blur-md flex flex-col lg:max-h-[470px]">
           <div className="border-b border-line/60 pb-3">
             <h3 className="font-bold text-ink">Catatan Revisi dari Administrator</h3>
             <p className="text-xs text-muted">Naskah yang dikembalikan untuk disempurnakan.</p>
@@ -312,32 +346,60 @@ export default function MentorDashboardPage() {
         isOpen={showAuthorityModal}
         onClose={() => setShowAuthorityModal(false)}
         title="Kewenangan Pembuatan Konten Mentor"
-        subtitle="Rincian hak akses pembuatan materi pembelajaran, bank soal, dan paket tryout untuk akun mentor."
+        subtitle="Rincian 4 hak akses pembuatan materi pembelajaran, video pembelajaran, bank soal, dan paket tryout untuk akun mentor."
       >
         <div className="space-y-3 text-xs text-ink">
-          <div className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
-            <p className="font-bold text-brand-800">1. Materi Pembelajaran</p>
-            <p className="mt-1 text-muted">
-              Mentor dapat menyusun draf materi, mengedit draf/revisi, serta mengajukan ke Admin untuk diterbitkan. Akses pembuatan aktif apabila izin <span className="font-semibold text-ink">Buat Materi</span> diaktifkan oleh Admin.
-            </p>
-          </div>
-          <div className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
-            <p className="font-bold text-brand-800">2. Bank Soal UTBK-SNBT</p>
-            <p className="mt-1 text-muted">
-              Mentor dapat membuat butir soal baru (Pilihan Ganda / Isian Singkat) dan mengajukannya untuk kurasi. Aktif apabila izin <span className="font-semibold text-ink">Buat Soal</span> diberikan Admin.
-            </p>
-          </div>
-          <div className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
-            <p className="font-bold text-brand-800">3. Paket TryOut</p>
-            <p className="mt-1 text-muted">
-              Mentor dapat menyusun paket tryout simulasi dan mengajukannya ke Admin apabila izin <span className="font-semibold text-ink">Buat TryOut</span> diaktifkan di menu Daftar Mentor Admin.
-            </p>
-          </div>
+          {[
+            {
+              num: 1,
+              title: "Materi Pembelajaran",
+              enabled: permissions ? permissions.canCreateMaterials : null,
+              desc: "Menyusun draf materi, mengedit draf/revisi, serta mengajukan ke Admin untuk diterbitkan. Aktif apabila izin Buat Materi diaktifkan oleh Admin.",
+            },
+            {
+              num: 2,
+              title: "Bank Soal UTBK-SNBT",
+              enabled: permissions ? permissions.canCreateQuestions : null,
+              desc: "Membuat butir soal baru (Pilihan Ganda / Isian Singkat) dan mengajukannya untuk kurasi. Aktif apabila izin Buat Soal diberikan Admin.",
+            },
+            {
+              num: 3,
+              title: "Paket TryOut",
+              enabled: permissions ? permissions.canCreateTryouts : null,
+              desc: "Menyusun paket tryout simulasi dan mengajukannya ke Admin apabila izin Buat TryOut diaktifkan di menu Daftar Mentor Admin.",
+            },
+            {
+              num: 4,
+              title: "Video Pembelajaran",
+              enabled: permissions ? Boolean(permissions.canManageVideos) : null,
+              desc: "Menambah, mengedit, dan menghapus tautan video pembelajaran (Gratis & Premium) untuk aplikasi siswa apabila izin Video Pembelajaran diaktifkan Admin.",
+            },
+          ].map((item) => (
+            <div key={item.num} className="rounded-xl bg-brand-50/70 p-3.5 ring-1 ring-brand-100/80">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-brand-800">
+                  {item.num}. {item.title}
+                </p>
+                {item.enabled !== null ? (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      item.enabled
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-200/80 text-slate-600"
+                    }`}
+                  >
+                    {item.enabled ? "Aktif" : "Nonaktif"}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 text-muted">{item.desc}</p>
+            </div>
+          ))}
           <div className="flex justify-end pt-2">
             <button
               type="button"
               onClick={() => setShowAuthorityModal(false)}
-              className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600 transition-colors cursor-pointer"
+              className="rounded-xl bg-[#1E40AF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F2A5A] transition-colors cursor-pointer"
             >
               Mengerti
             </button>

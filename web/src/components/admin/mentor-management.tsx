@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
-import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { ErrorState } from "@/components/ui/async-state";
@@ -25,6 +25,7 @@ export function AdminMentorManagement() {
   const [permQuestions, setPermQuestions] = useState(false);
   const [permTryouts, setPermTryouts] = useState(false);
   const [permVideos, setPermVideos] = useState(false);
+  const [confirmSavePerm, setConfirmSavePerm] = useState(false);
 
   const loadData = async () => {
     try {
@@ -313,7 +314,7 @@ export function AdminMentorManagement() {
         isOpen={!!permissionMentor}
         onClose={() => setPermissionMentor(null)}
         title={`Kewenangan: ${permissionMentor?.name || ""}`}
-        subtitle="Atur batas hak akses pembuatan materi, bank soal, dan paket tryout untuk mentor ini."
+        subtitle="Atur 4 hak akses pembuatan materi, bank soal, paket tryout, dan video pembelajaran untuk mentor ini."
       >
         <div className="space-y-4">
           <div className="rounded-xl border border-line/80 bg-white/60 p-4 space-y-3">
@@ -384,14 +385,27 @@ export function AdminMentorManagement() {
             </button>
             <button
               type="button"
-              onClick={handleSavePermissions}
-              className="rounded-xl bg-brand-500 hover:bg-brand-600 px-5 py-2 text-xs font-semibold text-white shadow-xs"
+              onClick={() => setConfirmSavePerm(true)}
+              className="cursor-pointer rounded-xl bg-[#1E40AF] hover:bg-[#0F2A5A] px-5 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
             >
               Simpan Kewenangan
             </button>
           </div>
         </div>
       </GlassModal>
+
+      <ConfirmModal
+        isOpen={confirmSavePerm && !!permissionMentor}
+        onClose={() => setConfirmSavePerm(false)}
+        onConfirm={async () => {
+          await handleSavePermissions();
+          setConfirmSavePerm(false);
+        }}
+        title="Simpan Perubahan Kewenangan?"
+        message={`Perubahan hak akses konten (Materi, Bank Soal, Paket TryOut, dan Video Pembelajaran) untuk mentor "${permissionMentor?.name || ""}" akan langsung diterapkan.`}
+        confirmLabel="Ya, Simpan Kewenangan"
+        confirmVariant="brand"
+      />
     </>
   );
 }
