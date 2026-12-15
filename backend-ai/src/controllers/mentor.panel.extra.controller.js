@@ -21,6 +21,7 @@ function toMentorProfile(m) {
     name: m.name,
     email: m.mentor_email || '',
     phone: m.mentor_phone || '',
+    photo_url: m.profile_picture || m.photo_url || '',
     title: m.major || '',
     subject: m.subjects || '',
     bio: m.bio || '',

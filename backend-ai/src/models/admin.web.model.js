@@ -28,6 +28,7 @@ const MENTOR_FULL_SELECT = `
          m.availability_notes, m.created_at,
          u.email AS mentor_email,
          p.phone_number AS mentor_phone,
+         p.profile_picture,
          0 AS assigned_students_count,
          (SELECT COUNT(*) FROM materials mt WHERE mt.author_id = m.user_id) AS materials_count,
          (SELECT COUNT(*) FROM questions q WHERE q.author_id = m.user_id) AS questions_count,
@@ -105,7 +106,11 @@ async function updateMentorPhone(userId, phoneNumber) {
 }
 
 async function deleteMentor(id) {
+  const [[mentor]] = await pool.query('SELECT user_id FROM mentors WHERE id = ?', [id]);
   const [r] = await pool.query('DELETE FROM mentors WHERE id = ?', [id]);
+  if (mentor && mentor.user_id) {
+    await pool.query("DELETE FROM users WHERE id = ? AND role = 'mentor'", [mentor.user_id]);
+  }
   return r.affectedRows;
 }
 
@@ -122,6 +127,7 @@ const QUESTION_SELECT = `
          q.explanation, q.image_url, q.sort_order, q.status,
          q.review_note AS rejection_reason,
          (q.status <> 'rejected') AS is_active,
+         COALESCE(q.is_premium, 0) AS is_premium,
          q.author_id, COALESCE(p.full_name, u.email) AS author_name,
          q.created_at, q.updated_at
     FROM questions q
@@ -166,12 +172,12 @@ async function createQuestion(q, authorId, status = 'draft') {
   const [r] = await pool.query(
     `INSERT INTO questions
        (tryout_id, subject, question_type, question_text, option_a, option_b, option_c, option_d, option_e,
-        correct_option, short_answers, difficulty, explanation, image_url, sort_order, status, author_id, subtest_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        correct_option, short_answers, difficulty, explanation, image_url, sort_order, status, author_id, subtest_id, is_premium)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
      q.option_c, q.option_d, q.option_e, q.correct_option,
      q.short_answers ? JSON.stringify(q.short_answers) : null,
-     q.difficulty, q.explanation, q.image_url, sortOrder, status, authorId || null, q.subtest_id || null]
+     q.difficulty, q.explanation, q.image_url, sortOrder, status, authorId || null, q.subtest_id || null, q.is_premium ? 1 : 0]
   );
   return r.insertId;
 }
@@ -183,11 +189,13 @@ async function updateQuestion(id, q) {
     `UPDATE questions SET tryout_id = COALESCE(?, tryout_id), subject = ?, question_type = ?, question_text = ?,
             option_a = ?, option_b = ?, option_c = ?, option_d = ?, option_e = ?, correct_option = ?,
             short_answers = ?, difficulty = ?, explanation = ?, image_url = ?,
-            sort_order = IF(? = 0, sort_order, ?), subtest_id = COALESCE(?, subtest_id) WHERE id = ?`,
+            sort_order = IF(? = 0, sort_order, ?), subtest_id = COALESCE(?, subtest_id),
+            is_premium = COALESCE(?, is_premium) WHERE id = ?`,
     [q.tryout_id, q.subject, q.question_type || 'multiple_choice', q.question_text, q.option_a, q.option_b,
      q.option_c, q.option_d, q.option_e, q.correct_option,
      q.short_answers ? JSON.stringify(q.short_answers) : null,
-     q.difficulty, q.explanation, q.image_url, q.sort_order, q.sort_order, q.subtest_id || null, id]
+     q.difficulty, q.explanation, q.image_url, q.sort_order, q.sort_order, q.subtest_id || null,
+     q.is_premium === undefined ? null : (q.is_premium ? 1 : 0), id]
   );
   return r.affectedRows;
 }
@@ -377,7 +385,7 @@ const SCHEDULE_SELECT = `
          DATE_FORMAT(s.starts_at, '%H:%i') AS start_time,
          DATE_FORMAT(COALESCE(s.ends_at, DATE_ADD(s.starts_at, INTERVAL 60 MINUTE)), '%H:%i') AS end_time,
          s.mentor_id, m.name AS mentor_name,
-         s.student_ids, s.platform, s.meet_url, s.status, s.notes,
+         s.student_ids, s.platform, s.meet_url, s.meet_url AS meeting_url, s.recording_url, s.status, s.notes,
          s.managed_by_admin, s.is_active, s.created_at
     FROM schedules s
     LEFT JOIN mentors m ON m.id = s.mentor_id`;
@@ -420,9 +428,9 @@ async function getSchedule(id) {
 async function createSchedule(d) {
   const [r] = await pool.query(
     `INSERT INTO schedules
-       (type, title, starts_at, ends_at, mentor_id, platform, meet_url, status, student_ids, notes, managed_by_admin, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    [d.type, d.title, d.starts_at, d.ends_at, d.mentor_id, d.platform, d.meet_url,
+       (type, title, starts_at, ends_at, mentor_id, platform, meet_url, recording_url, status, student_ids, notes, managed_by_admin, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    [d.type, d.title, d.starts_at, d.ends_at, d.mentor_id, d.platform, d.meet_url, d.recording_url || null,
      d.status, JSON.stringify(d.student_ids || []), d.notes, d.status === 'Dibatalkan' ? 0 : 1]
   );
   return r.insertId;
@@ -431,9 +439,9 @@ async function createSchedule(d) {
 async function updateSchedule(id, d) {
   const [r] = await pool.query(
     `UPDATE schedules SET type = ?, title = ?, starts_at = ?, ends_at = ?, mentor_id = ?,
-            platform = ?, meet_url = ?, status = ?, student_ids = ?, notes = ?, is_active = ?
+            platform = ?, meet_url = ?, recording_url = ?, status = ?, student_ids = ?, notes = ?, is_active = ?
       WHERE id = ?`,
-    [d.type, d.title, d.starts_at, d.ends_at, d.mentor_id, d.platform, d.meet_url,
+    [d.type, d.title, d.starts_at, d.ends_at, d.mentor_id, d.platform, d.meet_url, d.recording_url || null,
      d.status, JSON.stringify(d.student_ids || []), d.notes, d.status === 'Dibatalkan' ? 0 : 1, id]
   );
   return r.affectedRows;
@@ -552,7 +560,18 @@ const STUDENT_DETAIL_SELECT = `
 
 async function getStudentDetail(id) {
   const [rows] = await pool.query(`${STUDENT_DETAIL_SELECT} WHERE u.id = ? AND u.role = 'student'`, [id]);
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  const [attempts] = await pool.query(
+    `SELECT a.id, COALESCE(t.title, CONCAT('TryOut #', a.tryout_id)) AS tryout_title,
+            a.score, a.submitted_at AS created_at
+       FROM tryout_attempts a
+       LEFT JOIN tryouts t ON t.id = a.tryout_id
+      WHERE a.user_id = ?
+      ORDER BY a.submitted_at ASC, a.id ASC
+      LIMIT 20`,
+    [id]
+  );
+  return { ...rows[0], attempts };
 }
 
 async function findStudentByEmail(email) {

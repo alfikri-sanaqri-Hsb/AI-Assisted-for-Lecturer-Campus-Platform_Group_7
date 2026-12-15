@@ -1,11 +1,13 @@
 /** ADMIN: mentor (termasuk link grup chat), sesi live Zoom/Meet, status akun siswa, pesanan langganan */
 const adminModel = require('../models/admin.model');
 const mentorModel = require('../models/admin.mentor.model');
+const subscriptionModel = require('../models/subscription.model');
 const handler = require('../utils/handler');
 const v = require('../utils/validators');
 const { parseListQuery, buildMeta } = require('../utils/listQuery');
 const { parseMentorBody, parseSessionBody } = require('../utils/contentInput');
 const { hashPassword } = require('../utils/password');
+const { logAdminAction } = require('../utils/auditLog');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -50,7 +52,15 @@ const createMentor = handler(async (req, res) => {
 
 const updateMentor = handler(async (req, res) => {
   const id = v.id(req.params.id);
+  const existing = await mentorModel.getMentor(id);
+  if (!existing) throw notFound('Mentor');
   const d = parseMentorBody(req.body);
+  // Pertahankan user_id & field profil lama bila tidak dikirim eksplisit agar tidak memutus tautan akun
+  if (req.body.user_id === undefined) d.user_id = existing.user_id;
+  if (req.body.photo_url === undefined) d.photo_url = existing.photo_url;
+  if (req.body.university === undefined) d.university = existing.university;
+  if (req.body.major === undefined) d.major = existing.major;
+  if (req.body.group_url === undefined) d.group_url = existing.group_url;
   await checkAccount(d);
   if (!(await mentorModel.updateMentor(id, d))) throw notFound('Mentor');
   res.json({ success: true, message: 'Mentor diperbarui', data: { id } });
@@ -109,6 +119,13 @@ const setStudentStatus = handler(async (req, res) => {
   const id = v.id(req.params.id);
   const status = v.oneOf(req.body.status, 'status', ['active', 'inactive'], { required: true });
   if (!(await adminModel.setStudentStatus(id, status))) throw notFound('Siswa');
+  await logAdminAction(
+    req,
+    status === 'active' ? 'Aktifkan akun siswa' : 'Nonaktifkan akun siswa',
+    'STUDENT',
+    id,
+    `Siswa #${id}`
+  ).catch(() => {});
   res.json({ success: true, message: status === 'active' ? 'Akun siswa diaktifkan' : 'Akun siswa dinonaktifkan', data: { id, status } });
 });
 
@@ -120,8 +137,28 @@ const listOrders = handler(async (req, res) => {
   res.json({ success: true, message: 'Daftar pesanan langganan', data: rows, meta: { ...buildMeta(f, total), ...summary } });
 });
 
+// POST /api/admin/orders/:id/activate — aktivasi manual / tandai lunas untuk backup operasional
+const activateOrder = handler(async (req, res) => {
+  const id = v.id(req.params.id);
+  const { result, order } = await subscriptionModel.settleOrder(id, null, 'success');
+  if (result === 'NOT_FOUND') throw notFound('Pesanan');
+  if (result === 'UNCHANGED') {
+    return res.json({
+      success: true,
+      message: `Pesanan sudah berstatus ${order.status}, tidak diubah`,
+      data: order,
+    });
+  }
+  await logAdminAction(req, 'Aktivasi manual pesanan langganan', 'SETTINGS', id, order.plan_name);
+  return res.json({
+    success: true,
+    message: 'Pesanan ditandai lunas dan akses Premium siswa langsung aktif',
+    data: order,
+  });
+});
+
 module.exports = {
   getMentor, createMentor, updateMentor, setMentorActive,
   listSessions, createSession, updateSession, deleteSession,
-  setStudentStatus, listOrders,
+  setStudentStatus, listOrders, activateOrder,
 };

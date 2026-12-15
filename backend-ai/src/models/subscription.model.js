@@ -9,7 +9,19 @@ const PLANS = {
   6: { name: 'Sahabat Premium 6 Bulan', amount: 299000 },
 };
 
-const PAYMENT_METHODS = ['qris', 'kartu_debit_kredit'];
+const PAYMENT_METHODS = [
+  'qris',
+  'kartu_debit_kredit',
+  'virtual_account',
+  'bank_transfer',
+  'va',
+  'bca_va',
+  'bni_va',
+  'bri_va',
+  'mandiri_va',
+  'permata_va',
+  'cimb_va',
+];
 
 function getPlans() {
   return Object.entries(PLANS).map(([months, p]) => ({
@@ -31,6 +43,18 @@ async function findByIdempotencyKey(userId, key) {
   const [[row]] = await pool.query(
     'SELECT * FROM subscription_orders WHERE user_id = ? AND idempotency_key = ?',
     [userId, key]
+  );
+  return row || null;
+}
+
+async function findActivePendingOrder(userId, months, paymentMethod) {
+  const [[row]] = await pool.query(
+    `SELECT * FROM subscription_orders
+      WHERE user_id = ? AND duration_months = ? AND payment_method = ?
+        AND status = 'pending'
+        AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+      ORDER BY id DESC LIMIT 1`,
+    [userId, months, paymentMethod]
   );
   return row || null;
 }
@@ -129,11 +153,11 @@ async function getStatus(userId) {
     [userId]
   );
   const [[lastOrder]] = await pool.query(
-    `SELECT id, plan_name, duration_months, amount, status, paid_at
+    `SELECT id, plan_name, duration_months, amount, payment_method, status, paid_at, payment_url, snap_token
      FROM subscription_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
     [userId]
   );
-  return { user, lastOrder: lastOrder || null };
+  return { user: user || { is_premium: 0, premium_until: null }, lastOrder: lastOrder || null };
 }
 
 module.exports = {
@@ -142,6 +166,7 @@ module.exports = {
   getPlan,
   buildRequestHash,
   findByIdempotencyKey,
+  findActivePendingOrder,
   findOrderById,
   createOrder,
   settleOrder,

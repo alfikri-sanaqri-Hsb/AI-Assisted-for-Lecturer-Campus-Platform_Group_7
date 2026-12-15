@@ -35,6 +35,22 @@ async function listPrograms(req, res, next) {
   }
 }
 
+// GET /api/ptn/universities?cari=uni
+async function listUniversities(req, res, next) {
+  try {
+    const cari = req.query && req.query.cari !== undefined ? String(req.query.cari).trim() : '';
+    if (cari.length > 100) throw httpError(400, 'cari maksimal 100 karakter');
+    const data = await ptnModel.listUniversities(cari);
+    return res.json({
+      success: true,
+      message: 'Daftar universitas',
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // GET /api/ptn/programs/:id
 async function getProgram(req, res, next) {
   try {
@@ -97,4 +113,4 @@ async function removeTarget(req, res, next) {
   }
 }
 
-module.exports = { listPrograms, getProgram, listTargets, addTarget, removeTarget };
+module.exports = { listPrograms, listUniversities, getProgram, listTargets, addTarget, removeTarget };

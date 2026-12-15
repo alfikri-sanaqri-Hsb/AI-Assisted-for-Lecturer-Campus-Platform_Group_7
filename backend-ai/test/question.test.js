@@ -55,12 +55,12 @@ test('jawaban teks dipotong 255 karakter; sameText tidak menyamakan teks kosong'
   assert.equal(sameText('abc', 'abd'), false);
 });
 
-test('parseQuestionBody: pilihan ganda bentuk backend dan bentuk web', () => {
+test('parseQuestionBody: pilihan ganda bentuk backend dan bentuk options array', () => {
   const a = parseQuestionBody({ subject: 'PU', question_text: 'Q', option_a: '1', option_b: '2', option_c: '3', option_d: '4', correct_option: 'c' });
   assert.equal(a.question_type, 'multiple_choice');
   assert.equal(a.correct_option, 'C');
   const b = parseQuestionBody({
-    subject: 'PU', questionText: 'Q', correctAnswer: 'E',
+    subject: 'PU', question_text: 'Q', correct_option: 'E',
     options: [{ key: 'A', text: '1' }, { key: 'B', text: '2' }, { key: 'C', text: '3' }, { key: 'D', text: '4' }, { key: 'E', text: '5' }],
   });
   assert.equal(b.option_e, '5');
@@ -83,7 +83,7 @@ test('parseQuestionBody: isian singkat', () => {
   assert.equal(q.correct_option, null);
   assert.equal(q.option_a, null);
   assert.equal(q.sort_order, 5);
-  assert.equal(parseQuestionBody({ questionType: 'isian_singkat', subject: 'M', question_text: 'x', shortAnswers: '7' }).short_answers[0], '7');
+  assert.equal(parseQuestionBody({ question_type: 'isian_singkat', subject: 'M', question_text: 'x', short_answers: '7' }).short_answers[0], '7');
   assert.throws(() => parseQuestionBody({ question_type: 'short_answer', subject: 'M', question_text: 'x' }), /short_answers/);
   assert.throws(() => parseQuestionBody({ question_type: 'short_answer', subject: 'M', question_text: 'x', short_answers: ['', ' '] }), /minimal/);
   assert.throws(() => parseQuestionBody({ question_type: 'short_answer', subject: 'M', question_text: 'x', short_answers: Array.from({ length: 11 }, (_, i) => `j${i}`) }), /maksimal 10/);
@@ -127,7 +127,15 @@ test('latihan: kirim jawaban campuran (pilihan ganda + isian singkat), kunci han
     ] },
   });
   assert.equal(r.status, 201);
-  assert.deepEqual(r.body.data, { total: 2, correct: 2, wrong: 0 });
+  assert.equal(r.body.data.total, 2);
+  assert.equal(r.body.data.correct, 2);
+  assert.equal(r.body.data.wrong, 0);
+  assert.equal(r.body.data.review.length, 2);
+  assert.equal(r.body.data.review[0].correct_option, 'B');
+  assert.equal(r.body.data.review[1].correct_option, '12');
+  assert.equal(r.body.data.review[1].correct_answer, '12');
+  assert.deepEqual(r.body.data.review[1].correct_answers, ['12']);
+  assert.deepEqual(r.body.data.review[1].short_answers, ['12']);
   assert.match(state.queries[0].sql, /status = 'published'/);
   const ins = state.queries.find((x) => /INSERT INTO practice_answers/.test(x.sql));
   assert.match(ins.sql, /answer_text/);
@@ -175,7 +183,7 @@ test('tryout: submit menilai pilihan ganda + isian singkat dan menyimpan answer_
   ]);
   assert.equal(attemptId, 77);
   const att = state.queries.find((x) => /INSERT INTO tryout_attempts/.test(x.sql));
-  assert.deepEqual(att.params.slice(2), [2, 4, 50]); // 2 benar dari 4 = 50
+  assert.deepEqual(att.params.slice(2), [null, 2, 4, 500, 1]); // target_program_id=null, 2 benar dari 4 = 500 (skala 0-1000), is_ranked=1
   const ans = state.queries.find((x) => /INSERT INTO attempt_answers/.test(x.sql));
   assert.match(ans.sql, /answer_text/);
   assert.deepEqual(ans.params[0], [[77, 1, 'A', null, 1], [77, 2, null, 'Kota  Malang', 1], [77, 3, 'D', null, 0], [77, 4, null, null, 0]]);
@@ -202,7 +210,10 @@ test('tryout: review menyembunyikan kunci soal terkunci, mendukung isian singkat
   assert.equal(rv[0].image_url, 'https://res.cloudinary.com/x/q.png');
   assert.equal(rv[0].options.E, undefined);
   assert.equal(rv[1].options, null);
+  assert.equal(rv[1].correct_option, '5');
+  assert.equal(rv[1].correct_answer, '5');
   assert.deepEqual(rv[1].correct_answers, ['5']);
+  assert.deepEqual(rv[1].short_answers, ['5']);
   assert.equal(rv[1].answer_text, '5');
   assert.equal(rv[2].answer_key_locked, false);
   assert.equal(rv[3].answer_key_locked, true);        // soal ke-4 > batas gratis (3)

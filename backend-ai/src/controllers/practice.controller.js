@@ -3,7 +3,7 @@ const practiceModel = require('../models/practice.model');
 const { recordActivity } = require('../models/progress.model');
 const { toWibDate } = require('../utils/streak');
 
-const { cleanAnswer, gradeAnswer } = require('../utils/grading');
+const { cleanAnswer, gradeAnswer, parseShortAnswers } = require('../utils/grading');
 
 // GET /api/practice/questions?subject=Penalaran Umum&limit=10
 async function getQuestions(req, res, next) {
@@ -53,11 +53,28 @@ async function submitPractice(req, res, next) {
     await recordActivity(pool, userId, today);
 
     const correct = rows.filter((r) => r.is_correct === 1).length;
+    const review = rows.map((r) => {
+      const key = keyMap.get(r.question_id);
+      const isShort = key && key.question_type === 'short_answer';
+      const shortAns = isShort ? parseShortAnswers(key.short_answers) : [];
+      const shortAnswerText = shortAns.length > 0 ? shortAns.join(' / ') : null;
+      return {
+        question_id: r.question_id,
+        question_type: (key && key.question_type) || 'multiple_choice',
+        selected_option: r.selected_option,
+        answer_text: r.answer_text || null,
+        is_correct: Boolean(r.is_correct),
+        correct_option: isShort ? shortAnswerText : (key ? key.correct_option : null),
+        correct_answer: isShort ? shortAnswerText : (key ? key.correct_option : null),
+        correct_answers: isShort ? shortAns : null,
+        short_answers: isShort ? shortAns : null,
+      };
+    });
 
     return res.status(201).json({
       success: true,
       message: 'Latihan tersimpan',
-      data: { total: rows.length, correct, wrong: rows.length - correct },
+      data: { total: rows.length, correct, wrong: rows.length - correct, review },
     });
   } catch (err) {
     next(err);

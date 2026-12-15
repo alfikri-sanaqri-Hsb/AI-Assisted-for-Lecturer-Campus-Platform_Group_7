@@ -96,6 +96,30 @@ CREATE TABLE IF NOT EXISTS user_activity_days (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 3b. user_streak_restores: riwayat pemulihan streak (maks 3x per bulan)
+CREATE TABLE IF NOT EXISTS user_streak_restores (
+  id                   INT AUTO_INCREMENT PRIMARY KEY,
+  user_id              INT         NOT NULL,
+  month_key            CHAR(7)     NOT NULL,
+  restored_dates       JSON        NOT NULL,
+  restored_streak_days INT         NOT NULL DEFAULT 0,
+  created_at           TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  INDEX idx_usr_user_month (user_id, month_key),
+  CONSTRAINT fk_usr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3c. streak_reminder_logs: pengunci notifikasi pengingat streak (6h, 3h, 1h sebelum ganti hari WIB)
+CREATE TABLE IF NOT EXISTS streak_reminder_logs (
+  user_id       INT                   NOT NULL,
+  reminder_date DATE                  NOT NULL,
+  window_key    ENUM('6h','3h','1h')  NOT NULL,
+  sent_at       TIMESTAMP             NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  PRIMARY KEY (user_id, reminder_date, window_key),
+  CONSTRAINT fk_srl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 4. user_notification_settings: pilihan notifikasi per siswa
 --    reminder = pengingat tryout (bawaan mati), online_class = kelas live (bawaan hidup)
 CREATE TABLE IF NOT EXISTS user_notification_settings (
@@ -241,7 +265,7 @@ CREATE TABLE IF NOT EXISTS tryout_subtests (
   tryout_id        INT          NOT NULL,
   name             VARCHAR(100) NOT NULL,
   question_count   INT          NOT NULL DEFAULT 0,
-  duration_minutes INT          NOT NULL DEFAULT 0,
+  duration_minutes DECIMAL(6,1) NOT NULL DEFAULT 0,
   sort_order       INT          NOT NULL DEFAULT 0,
   created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -255,19 +279,65 @@ ALTER TABLE questions ADD CONSTRAINT fk_question_subtest FOREIGN KEY (subtest_id
 
 -- 12. tryout_attempts: setiap kali siswa selesai mengerjakan satu tryout
 CREATE TABLE IF NOT EXISTS tryout_attempts (
-  id              INT AUTO_INCREMENT PRIMARY KEY,
-  user_id         INT          NOT NULL,
-  tryout_id       INT          NOT NULL,
-  correct_count   INT          NOT NULL DEFAULT 0,
-  total_questions INT          NOT NULL DEFAULT 0,
-  score           DECIMAL(5,2) NOT NULL DEFAULT 0.00,
-  submitted_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  user_id           INT          NOT NULL,
+  tryout_id         INT          NOT NULL,
+  target_program_id INT          NULL,
+  correct_count     INT          NOT NULL DEFAULT 0,
+  total_questions   INT          NOT NULL DEFAULT 0,
+  score             DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  submitted_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-  INDEX idx_user_id   (user_id),
-  INDEX idx_tryout_id (tryout_id),
-  INDEX idx_submitted (submitted_at),
+  INDEX idx_user_id        (user_id),
+  INDEX idx_tryout_id      (tryout_id),
+  INDEX idx_target_program (target_program_id),
+  INDEX idx_submitted      (submitted_at),
   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
   FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12b. tryout_attempt_subtests: nilai per subtes (skala 0-1000), migrasi 012
+CREATE TABLE IF NOT EXISTS tryout_attempt_subtests (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  attempt_id       INT          NOT NULL,
+  subtest_id       INT          NOT NULL,
+  total_questions  INT          NOT NULL DEFAULT 0,
+  correct_count    INT          NOT NULL DEFAULT 0,
+  score            DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  UNIQUE KEY uq_attempt_subtest (attempt_id, subtest_id),
+  INDEX idx_tas_subtest (subtest_id),
+  CONSTRAINT fk_tas_attempt FOREIGN KEY (attempt_id) REFERENCES tryout_attempts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_tas_subtest FOREIGN KEY (subtest_id) REFERENCES tryout_subtests(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12b2. tryout_registrations: pendaftaran tryout oleh siswa ("Tryout Saya")
+CREATE TABLE IF NOT EXISTS tryout_registrations (
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  user_id           INT       NOT NULL,
+  tryout_id         INT       NOT NULL,
+  target_program_id INT       NULL,
+  registered_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_tryout_reg (user_id, tryout_id),
+  INDEX idx_tr_tryout (tryout_id),
+  CONSTRAINT fk_tr_user   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_tr_tryout FOREIGN KEY (tryout_id) REFERENCES tryouts(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12c. flashcards: kartu belajar (migrasi 011)
+CREATE TABLE IF NOT EXISTS flashcards (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  subject      VARCHAR(100) NOT NULL,
+  front        TEXT         NOT NULL,
+  back         TEXT         NOT NULL,
+  sort_order   INT          NOT NULL DEFAULT 0,
+  is_published TINYINT(1)   NOT NULL DEFAULT 1,
+  status       ENUM('draft','published') NOT NULL DEFAULT 'published',
+  author_id    INT          NULL,
+  created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  INDEX idx_flashcard_subject (subject),
+  CONSTRAINT fk_flashcard_author FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 13. attempt_answers: jawaban siswa untuk tiap soal dalam satu attempt
@@ -354,6 +424,7 @@ CREATE TABLE IF NOT EXISTS schedules (
   mentor_id        INT          NULL,
   platform         VARCHAR(30)  NULL,
   meet_url         VARCHAR(255) NULL,
+  recording_url    VARCHAR(255) NULL,
   status           ENUM('Terjadwal','Berlangsung','Selesai','Dibatalkan') NOT NULL DEFAULT 'Terjadwal',
   student_ids      JSON         NULL,
   notes            TEXT         NULL,
@@ -376,12 +447,15 @@ CREATE TABLE IF NOT EXISTS schedules (
 
 -- 19. testimonials: testimoni alumni di halaman home
 CREATE TABLE IF NOT EXISTS testimonials (
-  id           INT AUTO_INCREMENT PRIMARY KEY,
-  name         VARCHAR(100) NOT NULL,
-  university   VARCHAR(150) NULL,
-  message      TEXT         NULL,
-  is_published TINYINT(1)   NOT NULL DEFAULT 0,
-  sort_order   INT          NOT NULL DEFAULT 0,
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  name            VARCHAR(100) NOT NULL,
+  university      VARCHAR(150) NULL,
+  major           VARCHAR(150) NULL,
+  graduation_year SMALLINT     NULL,
+  message         TEXT         NULL,
+  avatar_url      VARCHAR(500) NULL,
+  is_published    TINYINT(1)   NOT NULL DEFAULT 0,
+  sort_order      INT          NOT NULL DEFAULT 0,
 
   INDEX idx_published (is_published)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -455,17 +529,20 @@ CREATE TABLE IF NOT EXISTS user_targets (
   CONSTRAINT fk_target_program FOREIGN KEY (program_id) REFERENCES ptn_programs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 24. ptn_estimates: hasil estimasi peluang lolos PTN dari AI
+-- 24. ptn_estimates: hasil estimasi peluang lolos PTN dari AI (cached per attempt_id)
 CREATE TABLE IF NOT EXISTS ptn_estimates (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   user_id     INT         NOT NULL,
+  attempt_id  INT         NULL,
   output_json JSON        NOT NULL,
   provider    VARCHAR(30) NOT NULL,
   model       VARCHAR(80) NOT NULL,
   created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
+  UNIQUE KEY uq_estimate_attempt (attempt_id),
   INDEX idx_estimate_user (user_id, id),
-  CONSTRAINT fk_estimate_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  CONSTRAINT fk_estimate_user    FOREIGN KEY (user_id)    REFERENCES users(id)           ON DELETE CASCADE,
+  CONSTRAINT fk_estimate_attempt FOREIGN KEY (attempt_id) REFERENCES tryout_attempts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -519,6 +596,19 @@ CREATE TABLE IF NOT EXISTS password_resets (
 
   INDEX idx_email   (email),
   INDEX idx_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 28. user_study_notes: catatan belajar pribadi siswa (layar Catatan Belajar Mobile)
+CREATE TABLE IF NOT EXISTS user_study_notes (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT          NOT NULL,
+  title      VARCHAR(150) NULL,
+  content    TEXT         NOT NULL,
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  INDEX idx_user_study_notes_user (user_id, updated_at),
+  CONSTRAINT fk_user_study_notes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -669,10 +759,15 @@ INSERT INTO testimonials (name, university, message, is_published, sort_order) V
   ('Budi Santoso', 'Institut Teknologi Bandung', 'Tryout-nya mirip banget dengan soal asli SNBT. Sangat membantu!',  1, 2),
   ('Dewi Lestari', 'Universitas Gadjah Mada',    'Mentor di sini sabar dan selalu siap membantu. Recommended!',      1, 3);
 
--- Video contoh
+-- Video materi UTBK SNBT
 INSERT INTO videos (subject, title, url, duration_minutes, sort_order, is_published) VALUES
-  ('Penalaran Umum',          'Teknik Cepat Analogi Verbal',      'https://www.youtube.com/watch?v=example1', 12, 1, 1),
-  ('Pengetahuan Kuantitatif', 'Rumus Aljabar yang Sering Keluar', 'https://www.youtube.com/watch?v=example2', 15, 1, 1);
+  ('Pemahaman Bacaan dan Menulis', 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 12', 'https://youtu.be/WK02nJth4MI', 15, 1, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 11', 'https://youtu.be/SkVQFUmUVnQ', 15, 2, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 10', 'https://youtu.be/ZBiJjaKiU1M', 15, 3, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 9',  'https://youtu.be/9pejdmfJziU', 15, 4, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 8',  'https://youtu.be/_tjt8nrErWg', 15, 5, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal UTBK SNBT | Part 7',  'https://youtu.be/ncuSpQACAwM', 15, 6, 1),
+  ('Pemahaman Bacaan dan Menulis', 'Soal Pemahaman Bacaan dan Menulis | Soal Asli UTBK SNBT | Part 3', 'https://youtu.be/jdV8YNINrwc', 15, 7, 1);
 
 
 -- =============================================================================

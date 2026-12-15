@@ -9,6 +9,8 @@ const PURPOSES = {
   // gambar pendukung soal (mis. lambang matematika): hanya foto/gambar
   question: { roles: ['mentor', 'admin'], imageOnly: true },
   tryout: { roles: ['mentor', 'admin'], imageOnly: false },
+  banner: { roles: ['admin'], imageOnly: true },
+  testimonial: { roles: ['admin'], imageOnly: true },
   // foto bukti pengawasan tryout: siswa, hanya gambar (URL-nya dikirim ke /api/proctor/sessions/:id/events)
   proctor: { roles: ['student'], imageOnly: true },
 };

@@ -12,6 +12,7 @@ router.use(authMiddleware, requireRole('student'));
 router.post('/insights/study', aiController.createStudyInsight);
 router.get('/insights/study/latest', aiController.getLatestStudyInsight);
 router.post('/insights/ptn', ptnEstimateController.createPtnEstimate);
+router.get('/insights/ptn/attempt/:attemptId', ptnEstimateController.getAttemptPtnEstimate);
 router.get('/insights/ptn/latest', ptnEstimateController.getLatestPtnEstimate);
 
 module.exports = router;

@@ -8,6 +8,8 @@ const router = express.Router();
 router.use(authMiddleware, requireRole('student'));
 
 router.get('/', mentorController.getMentors);
+router.get('/sessions', mentorController.getLiveSessions);
+router.get('/live-classes', mentorController.getLiveSessions);
 router.get('/sessions/next', mentorController.getNextSession);
 router.get('/:id', mentorController.getMentorById);
 

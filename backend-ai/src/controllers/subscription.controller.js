@@ -1,17 +1,18 @@
 const model = require('../models/subscription.model');
+const mobileConfig = require('../models/mobileConfig.model');
 const payment = require('../services/payment.service');
 
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9._-]{8,100}$/;
 
 function formatOrder(o) {
   return {
-    order_id: o.id,
+    order_id: Number(o.id),
     plan_name: o.plan_name,
-    duration_months: o.duration_months,
-    amount: o.amount,
+    duration_months: Number(o.duration_months),
+    amount: Number(o.amount),
     payment_method: o.payment_method,
     status: o.status,
-    paid_at: o.paid_at,
+    paid_at: o.paid_at || null,
     // Hanya terisi bila PAYMENT_MODE=midtrans: buka payment_url untuk membayar
     payment_url: o.payment_url || null,
     snap_token: o.snap_token || null,
@@ -41,12 +42,17 @@ async function ensurePaymentLink(order, userId) {
   return model.findOrderById(order.id, userId);
 }
 
-function getPlans(req, res) {
-  return res.status(200).json({
-    success: true,
-    message: 'Daftar paket berhasil diambil',
-    data: model.getPlans(),
-  });
+async function getPlans(req, res, next) {
+  try {
+    const data = await mobileConfig.getSubscriptionPlans();
+    return res.status(200).json({
+      success: true,
+      message: 'Daftar paket berhasil diambil',
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 async function getStatus(req, res, next) {
@@ -70,6 +76,7 @@ async function getStatus(req, res, next) {
 async function checkout(req, res, next) {
   try {
     const userId = req.user.id;
+    const body = req.body || {};
     const key = req.get('Idempotency-Key');
 
     if (!key || !IDEMPOTENCY_KEY_RE.test(key)) {
@@ -79,10 +86,17 @@ async function checkout(req, res, next) {
       });
     }
 
-    const months = Number(req.body.duration_months);
-    const paymentMethod = req.body.payment_method;
+    const months = Number(body.duration_months);
+    const paymentMethod = body.payment_method;
 
-    const plan = model.getPlan(months);
+    let plan = model.getPlan(months);
+    try {
+      const dynamicPlans = await mobileConfig.getSubscriptionPlans();
+      const found = dynamicPlans.find((p) => Number(p.duration_months) === months);
+      if (found) plan = { name: found.plan_name, amount: Number(found.amount) };
+    } catch {
+      // fallback ke model.getPlan(months)
+    }
     if (!plan) {
       return res.status(400).json({ success: false, message: 'Durasi paket tidak valid' });
     }
@@ -95,6 +109,34 @@ async function checkout(req, res, next) {
     const existing = await model.findByIdempotencyKey(userId, key);
     if (existing) {
       return sendExisting(res, await ensurePaymentLink(existing, userId), requestHash);
+    }
+
+    // Cegah bayar ulang kalau akun sudah punya langganan premium aktif (kecuali kirim extend: true)
+    if (typeof model.expireOldPremium === 'function') {
+      await model.expireOldPremium();
+    }
+    if (!body.extend && typeof model.getStatus === 'function') {
+      const { user } = await model.getStatus(userId);
+      if (user && user.is_premium && user.premium_until && new Date(user.premium_until) > new Date()) {
+        return res.status(409).json({
+          success: false,
+          message: 'Akun kamu sudah berstatus Premium aktif',
+          data: { is_premium: true, premium_until: user.premium_until },
+        });
+      }
+    }
+
+    // Cegah double pending order untuk paket & metode yang sama dalam 24 jam terakhir
+    if (typeof model.findActivePendingOrder === 'function') {
+      const pendingOrder = await model.findActivePendingOrder(userId, months, paymentMethod);
+      if (pendingOrder) {
+        const readyOrder = await ensurePaymentLink(pendingOrder, userId);
+        return res.status(200).json({
+          success: true,
+          message: 'Melanjutkan pesanan yang masih menunggu pembayaran',
+          data: formatOrder(readyOrder),
+        });
+      }
     }
 
     try {
@@ -145,7 +187,7 @@ async function pay(req, res, next) {
       return res.status(400).json({ success: false, message: 'ID pesanan tidak valid' });
     }
 
-    const outcome = req.body.outcome ?? 'success';
+    const outcome = (req.body && req.body.outcome) ?? 'success';
     if (!['success', 'failed'].includes(outcome)) {
       return res.status(400).json({
         success: false,
@@ -197,7 +239,7 @@ async function verify(req, res, next) {
       // 404 dari Midtrans = belum ada transaksi (siswa belum membuka halaman bayar)
       if (info && String(info.status_code) !== '404') {
         const outcome = payment.mapStatus(info);
-        if (outcome !== 'pending' && Number(info.gross_amount) === order.amount) {
+        if (outcome !== 'pending' && Math.round(Number(info.gross_amount)) === Math.round(Number(order.amount))) {
           await model.settleOrder(orderId, req.user.id, outcome === 'paid' ? 'success' : 'failed');
         }
       }

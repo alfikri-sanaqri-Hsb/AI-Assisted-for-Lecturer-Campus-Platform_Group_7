@@ -1,402 +1,178 @@
-# Panduan Integrasi API — Sahabat AlFaRy
+# Dokumentasi API — Backend Sahabat AlFaRy
 
-Panduan ini untuk tim mobile (Flutter) dan web agar bisa terhubung ke backend.
+Acuan tunggal (single source of truth) untuk integrasi **Mobile (Flutter)** dan **Web (Admin & Mentor)** sesuai source code aktual `backend-ai/`.
 
-## 1. Base URL
+- **Staging URL (Railway):** `https://ai-assisted-for-lecturer-campus-platformgroup7-production.up.railway.app/api`
+- **Local URL:** `http://localhost:5000/api` (Android Emulator: `http://10.0.2.2:5000/api`)
+- **Format Request/Response:** JSON (`snake_case`), standar respons: `{ "success": true|false, "message": "...", "data": ... }` (+ `meta` untuk paginasi).
+- **Autentikasi:** Header `Authorization: Bearer <token>` (JWT).
 
-| Platform | Base URL |
-|---|---|
-| Flutter di Android emulator | `http://10.0.2.2:5000/api` |
-| Flutter di HP fisik / iOS / desktop | `http://<IP-laptop-backend>:5000/api` |
-| Web (browser di laptop backend) | `http://localhost:5000/api` |
+> Untuk rincian khusus endpoint **Web Admin & Mentor** (`/api/admin/*` dan `/api/panel/mentor/*`), lihat `KONFIRMASI_INTEGRASI_FRONTEND.md`.
+> Untuk detail **Proctoring**, **Notifikasi FCM**, **Keamanan**, dan **Alur Sistem**, lihat masing-masing file di folder `docs/`.
 
-Catatan: `10.0.2.2` adalah alamat khusus emulator Android yang menunjuk ke `localhost` di laptop. Di HP fisik, laptop dan HP harus di Wi-Fi yang sama, dan IP laptop bisa dicek dengan `ipconfig`.
+---
 
-## 2. Format umum
+## 1. Health & Autentikasi
 
-- Semua data dikirim dan diterima dalam format **JSON**.
-- Request yang punya body wajib memakai header `Content-Type: application/json`.
-- Endpoint yang bertanda 🔒 wajib memakai header `Authorization: Bearer <token>`.
+| Method | Endpoint | Auth | Keterangan |
+|---|---|---|---|
+| `GET` | `/api/health` | Publik | Cek status server (`{ success: true, message: "Server running" }`) |
+| `POST` | `/api/auth/register` | Publik | Registrasi siswa (`{ email, password, full_name }`), password min. 8 karakter |
+| `POST` | `/api/auth/login` | Publik | Login siswa/mentor/admin (`{ email, password }`) → mengembalikan `id`, `email`, `token`, `role`, `full_name`, `phone_number`, `profile_picture` |
+| `POST` | `/api/auth/forgot-password` | Publik | Kirim OTP reset password ke email |
+| `POST` | `/api/auth/reset-password` | Publik | Reset password dengan OTP (`{ email, otp, new_password }`) |
 
-Respons sukses:
-```json
-{ "success": true, "message": "Pesan singkat", "data": { } }
-```
+---
 
-Respons gagal:
-```json
-{ "success": false, "message": "Penjelasan error" }
-```
+## 2. Profil Pengguna, Home, Progress & Ranking (Role: `student`)
 
-### Status code
-
-| Code | Arti | Yang dilakukan frontend |
+| Method | Endpoint | Keterangan |
 |---|---|---|
-| 200 | Berhasil | Pakai `data` |
-| 201 | Berhasil membuat data | Pakai `data` |
-| 400 | Input salah | Tampilkan `message` ke user |
-| 401 | Belum login / token salah / kedaluwarsa | Arahkan ke halaman login |
-| 403 | Akun tidak aktif | Tampilkan `message` |
-| 404 | Data tidak ditemukan | Tampilkan pesan kosong |
-| 500 | Error di server | Tampilkan pesan umum |
-
-## 3. Alur login dan token
-
-1. User login lewat `POST /auth/login`.
-2. Simpan `data.token` dengan aman (Flutter: `shared_preferences`; web: `localStorage`).
-3. Setiap request ke endpoint 🔒, kirim header:
-   `Authorization: Bearer <token>`
-4. Kalau server membalas `401`, hapus token lalu arahkan user ke login.
-
-Token berlaku sesuai `JWT_EXPIRE` di backend (saat ini 7 hari).
-
-## 4. Contoh pemakaian
-
-### Flutter (package `http`)
-
-```dart
-final res = await http.get(
-  Uri.parse('${ApiConfig.baseUrl}/progress/summary'),
-  headers: {'Authorization': 'Bearer $token'},
-);
-final body = jsonDecode(res.body);
-if (res.statusCode == 200) {
-  final points = body['data']['total_points'];
-}
-```
-
-### Web (fetch)
-
-```js
-const res = await fetch('http://localhost:5000/api/progress/summary', {
-  headers: { Authorization: `Bearer ${token}` },
-});
-const body = await res.json();
-if (res.ok) console.log(body.data.total_points);
-```
-
-### CORS untuk web
-
-Backend hanya mengizinkan origin dari `FRONTEND_URL` di `.env`, default `http://localhost:3000`. Jadi web harus dijalankan di port 3000, atau `FRONTEND_URL` diubah sesuai alamat web.
+| `GET` | `/api/users/dashboard` | Data profil & status akun user login |
+| `PUT` | `/api/users/profile` | Update profil (`full_name`, `nickname`, `phone_number`, `date_of_birth`, `major`, `university`, `profile_picture`) |
+| `PUT` | `/api/users/password` | Ubah password (`{ current_password, new_password }`) |
+| `GET` | `/api/home` | Ringkasan halaman Home (profil, poin, streak, misi harian, jadwal mendatang, testimoni, promo) |
+| `GET` | `/api/progress/summary` | Ringkasan poin, `streak_days`, dan objek `streak` (termasuk status & kuota restore) |
+| `GET` | `/api/progress/overview` | Progres lengkap siswa (summary + streak, progres per subtes, kekuatan/kelemahan, riwayat tryout) |
+| `GET` | `/api/progress/streak` | Status streak lengkap (`safe`/`at_risk`/`restorable`/`broken`/`inactive`, `hours_until_reset`, `can_restore`, `restorable_streak`, `missed_dates`, `restore_quota` 3x/bulan) |
+| `POST` | `/api/progress/streak/restore` | Pulihkan streak yang baru terlewat (maks. 2 hari bolong, jatah **3x per bulan** WIB, ala TikTok) |
+| `GET` | `/api/ranking` | Papan peringkat (`?mode=tryout|practice|all&limit=20`) |
+| `GET` | `/api/settings` | Pengaturan publik & preferensi user |
+| `POST` | `/api/feedback` | Kirim masukan siswa |
+| `POST` | `/api/uploads?purpose=...` | Upload file ke Cloudinary (`profile`, `material`, `question`, `proctor`) |
 
 ---
 
-## 4. Daftar endpoint
+## 3. Materi, Video Materi, Flashcard & Latihan Soal
 
-### Auth
-
-#### POST /auth/register
-Daftar akun baru. Tidak perlu token.
-
-Body:
-```json
-{ "email": "fauzan@contoh.com", "password": "rahasia123", "full_name": "Fauzan" }
-```
-
-Respons `201`: `data` berisi `id`, `email`, `fullName`.
-
-| Status | Arti |
-|---|---|
-| 400 | Field kosong, email tidak valid, password kurang dari 8 karakter, atau email sudah terdaftar |
-| 429 | Terlalu banyak pendaftaran dari satu alamat (maksimal 10 per jam) |
-
-#### POST /auth/login
-Login. Tidak perlu token.
-
-Body:
-```json
-{ "email": "fauzan@contoh.com", "password": "rahasia123" }
-```
-
-Respons `200`:
-```json
-{
-  "success": true,
-  "message": "Login berhasil",
-  "data": { "id": 3, "email": "fauzan@contoh.com", "token": "eyJ...", "role": "student" }
-}
-```
-`role` bernilai `student`, `mentor`, atau `admin`.
-
-| Status | Arti |
-|---|---|
-| 400 | Email atau password kosong |
-| 401 | Email atau password salah |
-| 403 | Akun tidak aktif |
-| 429 | Terlalu banyak percobaan login (maksimal 10 per 15 menit untuk kombinasi IP dan email). Tampilkan `message`, jangan coba ulang otomatis. Header `Retry-After` berisi detik tunggu |
-
----
-
-### User
-
-#### GET /users/dashboard 🔒
-Data profil user untuk halaman Home.
-
-Respons `200` (contoh):
-```json
-{
-  "success": true,
-  "message": "Dashboard",
-  "data": {
-    "full_name": "Fauzan",
-    "email": "fauzan@contoh.com",
-    "phone_number": "08123456789",
-    "profile_picture": null,
-    "date_of_birth": "2004-05-17",
-    "major": "Ilmu Komputer"
-  }
-}
-```
-
-#### PUT /users/profile 🔒
-Ubah profil. Kirim hanya field yang ingin diubah.
-
-Body:
-```json
-{ "full_name": "Fauzan A.", "phone_number": "08123456789", "date_of_birth": "2004-05-17", "major": "Ilmu Komputer" }
-```
-
-Respons `200`: data profil terbaru (sama dengan dashboard).
-
-| Status | Arti |
-|---|---|
-| 400 | Nama kosong atau format tanggal bukan `YYYY-MM-DD` |
-| 404 | Profil belum ada |
-
-#### PUT /users/password 🔒
-Ganti password.
-
-Body:
-```json
-{ "current_password": "rahasia123", "new_password": "passwordbaru1" }
-```
-
-| Status | Arti |
-|---|---|
-| 200 | Berhasil |
-| 400 | Field kosong, password baru kurang dari 8 karakter, sama dengan yang lama, atau password lama salah |
-
-Catatan: password lama salah memakai `400`, bukan `401`, supaya aplikasi tidak otomatis logout.
-
----
-
-### Materi
-
-#### GET /materials 🔒
-Daftar materi. Bisa difilter dengan `?subject=`.
-
-Contoh: `GET /materials?subject=Penalaran Umum`
-
-Respons `200`:
-```json
-{
-  "success": true,
-  "message": "Daftar materi",
-  "data": [
-    {
-      "id": 1,
-      "subject": "Penalaran Umum",
-      "title": "Kemampuan Penalaran Umum",
-      "description": "...",
-      "image_url": null,
-      "estimated_minutes": 30,
-      "sort_order": 1,
-      "is_completed": false
-    }
-  ]
-}
-```
-
-#### GET /materials/:id 🔒
-Detail satu materi. Bentuk datanya sama dengan satu item di daftar materi.
-
-| Status | Arti |
-|---|---|
-| 400 | ID tidak valid |
-| 404 | Materi tidak ditemukan |
-
-#### POST /materials/:id/complete 🔒
-Tandai materi selesai. Memanggil ini dua kali tidak masalah (idempotent). Selesai materi juga dihitung sebagai aktivitas belajar untuk streak.
-
-Tidak perlu body.
-
-Respons `200`:
-```json
-{ "success": true, "message": "Materi ditandai selesai", "data": { "id": 1, "is_completed": true } }
-```
-
-**Penting:** ini `POST`, bukan `GET`.
-
----
-
-### Tryout
-
-#### GET /tryouts 🔒
-Daftar tryout yang sudah dipublikasikan.
-
-Respons `200` (item di `data`):
-```json
-{ "id": 1, "title": "TryOut 1 - Simulasi UTBK", "description": "...", "duration_minutes": 90 }
-```
-
-#### GET /tryouts/:id/questions 🔒
-Soal untuk dikerjakan. **Kunci jawaban tidak dikirim di sini.**
-
-Respons `200` (item di `data`):
-```json
-{
-  "id": 1,
-  "subject": "Penalaran Umum",
-  "question_text": "Ibukota Indonesia adalah...",
-  "option_a": "Bandung",
-  "option_b": "Jakarta",
-  "option_c": "Surabaya",
-  "option_d": "Medan",
-  "sort_order": 1
-}
-```
-
-| Status | Arti |
-|---|---|
-| 400 | ID tidak valid |
-| 404 | Tryout tidak ditemukan |
-
-#### POST /tryouts/:id/submit 🔒
-Kirim jawaban dan dapatkan skor. Soal yang tidak dijawab bisa dikirim dengan dilewati.
-
-Body:
-```json
-{
-  "answers": [
-    { "question_id": 1, "selected_option": "B" },
-    { "question_id": 2, "selected_option": "A" }
-  ]
-}
-```
-
-Respons `201`:
-```json
-{
-  "success": true,
-  "message": "Tryout selesai",
-  "data": {
-    "attempt_id": 2,
-    "tryout_id": 1,
-    "score": 60,
-    "correct_count": 3,
-    "total_questions": 5,
-    "submitted_at": "2026-10-18T17:12:19.000Z",
-    "free_answer_key_limit": 3,
-    "is_premium": false,
-    "review": [
-      {
-        "question_id": 1,
-        "question_text": "Ibukota Indonesia adalah...",
-        "options": { "A": "Bandung", "B": "Jakarta", "C": "Surabaya", "D": "Medan" },
-        "selected_option": "B",
-        "is_correct": true,
-        "answer_key_locked": false,
-        "correct_option": "B"
-      }
-    ]
-  }
-}
-```
-
-Aturan kunci jawaban:
-- `answer_key_locked: false` berarti `correct_option` boleh ditampilkan.
-- `answer_key_locked: true` berarti `correct_option` bernilai `null`. Tampilkan tombol berlangganan.
-- User premium melihat semua kunci.
-
-| Status | Arti |
-|---|---|
-| 400 | ID tidak valid atau `answers` kosong |
-| 404 | Tryout tidak ditemukan |
-
-#### GET /tryouts/attempts/:attemptId 🔒
-Lihat lagi hasil tryout yang pernah dikerjakan. Bentuk `data`-nya sama dengan respons submit.
-
-| Status | Arti |
-|---|---|
-| 404 | Hasil tidak ditemukan, atau bukan milik user ini |
-
----
-
-### Progres
-
-#### GET /progress/summary 🔒
-Ringkasan untuk halaman Home dan Progress.
-
-Respons `200`:
-```json
-{
-  "success": true,
-  "message": "Ringkasan progres",
-  "data": {
-    "total_points": 3,
-    "streak_days": 4,
-    "last_activity_date": "2026-10-19"
-  }
-}
-```
-
-Aturan:
-- `total_points`: jumlah soal berbeda yang pernah dijawab benar. Mengulang tryout tidak menambah poin.
-- `streak_days`: jumlah hari berturut-turut belajar. Boleh bolong maksimal 2 hari sebelum streak kembali ke 1.
-
----
-
-## 5. Cara menguji
-
-1. Jalankan backend (`npm run dev`) dan pastikan muncul pesan koneksi database berhasil.
-2. Test di Postman: `POST /auth/login`, lalu salin token.
-3. Test endpoint 🔒 dengan header `Authorization: Bearer <token>`.
-
----
-
-## 6. Endpoint lainnya
-
-Semua 🔒 (wajib token). Kolom Role menunjukkan siapa yang boleh. Bentuk `data` paling akurat dilihat langsung di Postman atau di `src/controllers/`.
-
-| Method dan path | Role | Fungsi |
+| Method | Endpoint | Keterangan |
 |---|---|---|
-| `GET /home` | siswa | Data halaman Home (sapaan, jadwal, testimoni, target PTN, dll) |
-| `GET /ranking` | siswa | Peringkat siswa |
-| `GET /settings`, `GET /settings/about` | semua | Pengaturan akun dan tentang aplikasi |
-| `PUT /settings/notifications` | semua | Ubah pengaturan notifikasi |
-| `GET /practice/questions`, `POST /practice/submit` | siswa | Latihan soal harian |
-| `GET /videos`, `POST /videos/:id/watch` | siswa | Daftar video (berisi link) dan catat tontonan |
-| `GET /mentors`, `GET /mentors/:id` | siswa | Daftar dan detail mentor (termasuk `group_url` untuk chat grup) |
-| `GET /mentors/sessions/next` | siswa | Sesi live mentor berikutnya (`meeting_url` = link Zoom/Meet) |
-| `POST /feedback` | semua | Kirim masukan |
-| `GET /ptn/programs`, `GET /ptn/programs/:id` | semua | Data program studi PTN |
-| `GET/POST /ptn/targets`, `DELETE /ptn/targets/:programId` | siswa | Target PTN siswa (maksimal 3) |
-| `POST /ai/insights/study`, `GET /ai/insights/study/latest` | siswa | Insight belajar AI dan hasil terakhir |
-| `POST /ai/insights/ptn`, `GET /ai/insights/ptn/latest` | siswa | Estimasi peluang PTN dan hasil terakhir |
+| `GET` | `/api/materials` | Daftar materi terbit (`?subject=...`) |
+| `GET` | `/api/materials/recommended` | Rekomendasi topik/materi (`?limit=6`): user lama → materi dari subtes terlemah (akurasi terendah / salah terbanyak); user baru → materi dasar pemula (`mode: "personalized" \| "beginner"`) |
+| `GET` | `/api/materials/:id` | Detail materi lengkap (termasuk `content`, `image_url`, & `file_url`) |
+| `POST` | `/api/materials/:id/complete` | Tandai materi selesai dibaca (mencatat streak) |
+| `GET` | `/api/videos` | Daftar video materi terbit (`?subject=...`), dilengkapi metadata embed & thumbnail |
+| `GET` | `/api/videos/:id` | Detail 1 video materi beserta metadata embed & thumbnail |
+| `POST` | `/api/videos/:id/watch` | Catat video sudah ditonton hari ini (untuk misi harian) |
+| `GET` | `/api/flashcards/subtests` | Daftar 7 subtes resmi + `card_count` kartu terbit (`[{ subtest_id, subtest_name, card_count }]`) |
+| `GET` | `/api/flashcards` | Daftar flashcard terbit. Filter opsional: `?subtest_id=1` (disarankan) atau `?subject=Penalaran Umum`. Wajib Bearer token siswa. Tiap kartu: `{ id, subtest_id, subtest_name, subject, question, answer, front, back, sort_order }` |
+| `GET` | `/api/practice/questions` | Ambil soal latihan terbit (`?subject=...&limit=10`) |
+| `POST` | `/api/practice/submit` | Submit jawaban latihan (mendukung `multiple_choice` & `short_answer`) |
 
-Catatan AI: ada kuota harian (3 untuk gratis, 10 untuk premium). Lewat kuota = error dengan pesan yang siap ditampilkan.
+### Metadata Video (`GET /api/videos` & `GET /api/videos/:id`)
+Setiap objek video mengembalikan field siap-putar:
+```json
+{
+  "id": 7,
+  "subject": "Pemahaman Bacaan dan Menulis",
+  "title": "Soal Asli UTBK SNBT - Pemahaman Bacaan dan Menulis | Part 12",
+  "url": "https://youtu.be/WK02nJth4MI",
+  "duration_minutes": 15,
+  "watched_today": false,
+  "platform": "youtube",
+  "video_id": "WK02nJth4MI",
+  "embed_url": "https://www.youtube.com/embed/WK02nJth4MI?rel=0&playsinline=1",
+  "thumbnail_url": "https://img.youtube.com/vi/WK02nJth4MI/hqdefault.jpg",
+  "can_embed": true,
+  "player_type": "youtube"
+}
+```
+Nilai `player_type`: `"youtube"` | `"webview"` (TikTok/Instagram/Vimeo/Google Drive) | `"video_file"` (MP4/Cloudinary) | `"external"`.
 
-### Langganan premium (`/subscriptions`, role siswa)
+---
 
-| Method dan path | Fungsi |
-|---|---|
-| `GET /subscriptions/plans` | Daftar paket: 1 bulan Rp65.000, 3 bulan Rp175.000, 6 bulan Rp299.000 (harga 1 dan 6 bulan masih perkiraan) |
-| `GET /subscriptions/status` | `is_premium`, `premium_until`, pesanan terakhir |
-| `POST /subscriptions/checkout` | Buat pesanan |
-| `POST /subscriptions/:id/pay` | Lunasi pesanan (**simulasi**) |
+## 4. Tryout UTBK (Registrasi, Pengerjaan, Hasil & 7 Subtes Resmi)
 
-Alur:
-1. `checkout` wajib header `Idempotency-Key` (8 sampai 100 karakter, huruf/angka/titik/strip/garis bawah). Buat satu key per percobaan bayar (mis. UUID). Mengirim ulang dengan key sama tidak membuat pesanan ganda.
-   Body: `{ "duration_months": 3, "payment_method": "qris" }`. Nilai `payment_method`: `qris` atau `kartu_debit_kredit`.
-2. `pay`: body `{ "outcome": "success" }` atau `"failed"` (bawaan `success`). Pesanan yang sudah diproses tidak berubah lagi.
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/tryouts` | Daftar tryout terbit + `is_registered`, `registered_at`, `question_count`, `subtest_count`, `attempt_count`, `duration_minutes` (number) |
+| `GET` | `/api/tryouts/my` | Daftar **"Tryout Saya"** (tryout yang sudah didaftarkan siswa, alias: `/api/tryouts/registered`) |
+| `GET` | `/api/tryouts/:id` | Detail tryout + `is_registered` + daftar `subtests` (`duration_minutes` bertipe `number`) + `timer_mode` (`per_subtest` / `total`) |
+| `POST` | `/api/tryouts/:id/register` | Daftar tryout (idempoten). Opsional body: `{ "target_program_id": 346 }` |
+| `DELETE` | `/api/tryouts/:id/register` | Batalkan pendaftaran tryout |
+| `GET` | `/api/tryouts/:id/questions` | Ambil soal tryout terbit tanpa kunci jawaban (opsional `?subtest_id=...`) |
+| `POST` | `/api/tryouts/:id/submit` | Submit jawaban `{ answers: [...], target_program_id? }`. Mengikat target PTN ke `attempt`, menghitung skor skala 0–1000 per subtes & rata-rata total, serta otomatis membuat & menyimpan (cache) prediksi AI PTN untuk `attempt` tersebut. |
+| `GET` | `/api/tryouts/attempts/:attemptId` | Detail hasil & pembahasan tryout. **Read-only** (membaca `ptn_estimate` dari cache DB tanpa memanggil ulang AI). |
 
-Pembayaran masih **simulasi**: tidak ada penyedia pembayaran asli. Saat server dijalankan dengan `PAYMENT_MODE=off`, `pay` menjawab `403`.
+### Mapping Resmi 7 Subtes UTBK-SNBT (`review[]` & `subtests[]`)
+Setiap item di `review` dan `subtests` pada `GET /api/tryouts/attempts/:attemptId` wajib membawa `subtest_id` (`1..7`) dan `subtest_name` resmi:
+1. `1` — `Penalaran Umum`
+2. `2` — `Pengetahuan dan Pemahaman Umum`
+3. `3` — `Pemahaman Bacaan dan Menulis`
+4. `4` — `Pengetahuan Kuantitatif`
+5. `5` — `Literasi Bahasa Indonesia`
+6. `6` — `Literasi Bahasa Inggris`
+7. `7` — `Penalaran Matematika`
 
-## 7. Aturan keamanan yang berpengaruh ke klien
+---
 
-- Password minimal **8 karakter** (daftar dan ganti password).
-- Login dan daftar dibatasi: lewat batas = `429`.
-- Semua jawaban API memakai `Cache-Control: no-store`.
-- Body request maksimal 100 KB.
-- Detail lengkap: `docs/KEAMANAN.md`.
-4. Kalau dapat `401` padahal sudah login, cek apakah header-nya tertulis `Bearer ` (dengan spasi) dan token tidak terpotong.
+## 5. Target PTN & AI Prediksi Peluang PTN (Gemini)
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/ptn/universities` | Daftar seluruh universitas unik (19 PTN, opsional `?cari=uni`) |
+| `GET` | `/api/ptn/programs` | Cari prodi & passing grade (516 prodi; `?cari=...&universitas=...&jenjang=S1&per_halaman=100&halaman=1`) |
+| `GET` | `/api/ptn/programs/:id` | Detail 1 program studi |
+| `GET` | `/api/ptn/targets` | Daftar target prodi pilihan siswa (maks. 3) |
+| `POST` | `/api/ptn/targets` | Tambah target (`{ "program_id": 346 }`) |
+| `DELETE` | `/api/ptn/targets/:programId` | Hapus target |
+| `POST` | `/api/ai/insights/ptn` | Prediksi peluang PTN (opsional `{ "attempt_id": 3 }` atau `{ "utbk_score": 650 }`). Tanpa `attempt_id` otomatis memakai attempt terbaru siswa & **cek cache DB dulu** (`cached: true`, tidak memanggil AI ulang jika sudah tersimpan). Limit harian nonaktif secara default (`AI_ENFORCE_DAILY_LIMIT=on` untuk mengaktifkan). |
+| `GET` | `/api/ai/insights/ptn/attempt/:attemptId` | Ambil prediksi tersimpan khusus untuk `attemptId` (read-only, tanpa memicu AI) |
+| `GET` | `/api/ai/insights/ptn/latest` | Ambil prediksi PTN terakhir milik siswa |
+| `POST` | `/api/ai/insights/study` | Generate saran belajar AI berdasarkan progres |
+| `GET` | `/api/ai/insights/study/latest` | Ambil saran belajar AI terakhir |
+
+### Aturan Klasifikasi Kelulusan Deterministik (Dihitung Backend)
+Berdasarkan selisih `diff = skor_siswa - rata_rata_target`:
+- `diff > 10` → **`Berpeluang Lulus Tinggi`**
+- `-10 <= diff <= 10` → **`Berpeluang Lulus`**
+- `-50 < diff < -10` (kurang 11–49 poin) → **`Kurang Aman`**
+- `diff <= -50` (kurang 50 poin atau lebih) → **`Tidak Lulus / Kurang Aman`**
+
+---
+
+## 6. Langganan Premium & Pembayaran (Midtrans Snap / Simulasi)
+
+| Method | Endpoint | Auth | Keterangan |
+|---|---|---|---|
+| `GET` | `/api/subscriptions/plans` | Siswa | Daftar paket (1, 3, 6 bulan) |
+| `GET` | `/api/subscriptions/status` | Siswa | Status premium (`is_premium`, `premium_until`, `last_order`) |
+| `POST` | `/api/subscriptions/checkout` | Siswa | Buat transaksi. Wajib header `Idempotency-Key` (8–100 karakter), body `{ duration_months: 1|3|6, payment_method: "qris"|"kartu_debit_kredit" }`. Mencegah double checkout `pending` (24 jam) dan menolak `409` jika akun sudah Premium aktif (kecuali kirim `extend: true`). |
+| `POST` | `/api/subscriptions/:id/verify` | Siswa | Cek status langsung ke Midtrans API lalu aktifkan premium otomatis bila `settlement`/`capture` |
+| `POST` | `/api/subscriptions/:id/pay` | Siswa | Hanya aktif bila `PAYMENT_MODE=simulation` (`{ outcome: "success"|"failed" }`) |
+| `POST` | `/api/payments/midtrans/notification` | Webhook Midtrans | Verifikasi SHA-512 `signature_key`, validasi `gross_amount`, update status idempoten (`FOR UPDATE`), dan otomatis mengaktifkan `is_premium` |
+
+---
+
+## 7. Endpoint Admin untuk Konten Mobile & Broadcast Notifikasi (Role: `admin`)
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/admin/analytics` | Analitik dashboard admin (`?days=30` atau `?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD`): mengembalikan `registrations` (tren harian Siswa vs Mentor), `content_distribution` (Draft, Menunggu Verifikasi, Disetujui, Terbit, Ditolak — gabungan & per tipe), `learning_activity` (total & tren harian tryout, materi selesai, **latihan soal**, video ditonton, siswa aktif), serta `mentor_performance`. |
+| `GET` | `/api/admin/students` | Daftar siswa dengan pencarian real-time (`?cari=`), filter status (`?status=active\|inactive`), filter premium (`?is_premium=1\|0`), pengurutan (`?urut=terbaru\|nama\|email\|tryout\|skor&arah=asc\|desc`), dan paginasi (`?halaman=&per_halaman=`). |
+| `GET` / `PUT` | `/api/admin/promo` | Kelola banner promo/iklan di Home Mobile (`title`, `headline`, `price`, `discount_code`, `features[]`, `is_active`, opsional `send_notification: true` untuk langsung broadcast notif `promo`) |
+| `GET` | `/api/banners` | **Publik (Mobile Home)** — Daftar banner promo gambar berstatus `is_active = true`, terurut sesuai `sort_order` |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/banners` | CRUD banner promo Home Mobile (`title`, `image_url`, `link_url`, `sort_order`, `is_active`). Upload gambar lewat `POST /api/uploads?purpose=banner`. |
+| `GET` | `/api/admin/orders` | Riwayat transaksi langganan Midtrans (`?status=pending\|paid\|failed&cari=&halaman=&per_halaman=`) |
+| `POST` | `/api/admin/orders/:id/activate` | Aktivasi manual / tandai lunas pesanan `pending` (backup operasional bila webhook Midtrans tertunda; otomatis mengaktifkan `is_premium` siswa) |
+| `GET` / `PUT` | `/api/admin/subscription-plans` | Kelola daftar & harga paket langganan siswa (`{ plans: [{ duration_months, plan_name, amount, description }] }`), otomatis dipakai di `/api/subscriptions/plans` & `/checkout` |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/testimonials` | CRUD testimoni alumni yang tampil di Home Mobile |
+| `POST` | `/api/admin/notifications/broadcast` | Kirim push notification FCM ke kategori `info` \| `promo` \| `reminder` \| `online_class` (`{ category, title, body }`) |
+| `GET` / `POST` / `PUT` | `/api/admin/schedules` | Kelola jadwal & live class; mendukung `meet_url` (alias `meeting_url`) untuk Zoom dan `recording_url` (YouTube) yang otomatis mengembalikan `recording_embed` di `/api/home` |
+| `GET` / `POST` / `PUT` | `/api/admin/mentors` | Kelola data mentor termasuk `group_url` (Link WhatsApp `https://wa.me/...` atau grup konsultasi) yang tampil di fitur Konsul Mentor mobile |
+
+### Sistem XP & Level Siswa (`level_info` di `/api/home` & `/api/progress/*`)
+- **Sumber XP:** `+10 XP` / soal benar, `+25 XP` / materi selesai, `+15 XP` / video ditonton, `+50 XP` / tryout selesai, `+10 XP` × hari streak aktif.
+- **Ambang Naik Level:** `200 XP` per level (dapat diubah via env `XP_PER_LEVEL`).
+
+## 8. Aturan Pengembangan & Git Workflow
+- **Dilarang langsung `git push` ke GitHub tanpa konfirmasi eksplisit dari pemilik repo/user.** Setiap perubahan kode atau dokumentasi cukup disimpan & diverifikasi di lokal terlebih dahulu, lalu menunggu persetujuan sebelum di-commit/push.
+
+## 9. Daftar Dokumentasi di `backend-ai/docs/`
+- `API.md` — Kontrak API utama (dokumen ini)
+- `ARSITEKTUR_DATABASE.md` — Penjelasan lengkap 35 tabel, kolom, dan relasi database MySQL
+- `KONFIRMASI_INTEGRASI_FRONTEND.md` — Kontrak lengkap Panel Web Admin & Mentor
+- `ALUR_WEB_BACKEND_MOBILE.md` — Arsitektur & alur sistem end-to-end
+- `KEAMANAN.md` — Ringkasan kontrol keamanan backend
+- `NOTIFIKASI.md` — Integrasi FCM HTTP v1 & cron pengingat jadwal
+- `PENGAWASAN_TRYOUT.md` — Fitur proctoring tryout

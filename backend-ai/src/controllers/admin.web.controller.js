@@ -12,6 +12,7 @@ const { hashPassword } = require('../utils/password');
 const pool = require('../config/database');
 const { parseQuestionBody: parseQuestionBodyShared } = require('../utils/questionInput');
 const { parseShortAnswers } = require('../utils/grading');
+const { normalizeSubjectName } = require('../utils/utbkSubtests');
 
 const notFound = (what) => v.bad(`${what} tidak ditemukan`, 404);
 
@@ -104,6 +105,7 @@ const updateMentorPermissions = handler(async (req, res) => {
   const src = req.body.permissions !== undefined ? req.body.permissions : req.body;
   const current = await model.getMentorFull(id);
   if (!current) throw notFound('Mentor');
+  const rawManageVideos = src.canManageVideos !== undefined ? src.canManageVideos : src.can_manage_videos;
   const next = {
     canCreateMaterials: src.canCreateMaterials !== undefined
       ? v.bool(src.canCreateMaterials, 'canCreateMaterials') : current.permissions.canCreateMaterials,
@@ -111,6 +113,8 @@ const updateMentorPermissions = handler(async (req, res) => {
       ? v.bool(src.canCreateQuestions, 'canCreateQuestions') : current.permissions.canCreateQuestions,
     canCreateTryouts: src.canCreateTryouts !== undefined
       ? v.bool(src.canCreateTryouts, 'canCreateTryouts') : current.permissions.canCreateTryouts,
+    canManageVideos: rawManageVideos !== undefined
+      ? v.bool(rawManageVideos, 'canManageVideos') : Boolean(current.permissions.canManageVideos),
     canDirectPublish: src.canDirectPublish !== undefined
       ? v.bool(src.canDirectPublish, 'canDirectPublish') : current.permissions.canDirectPublish,
   };
@@ -119,6 +123,7 @@ const updateMentorPermissions = handler(async (req, res) => {
     canCreateMaterials: next.canCreateMaterials === 1 || next.canCreateMaterials === true,
     canCreateQuestions: next.canCreateQuestions === 1 || next.canCreateQuestions === true,
     canCreateTryouts: next.canCreateTryouts === 1 || next.canCreateTryouts === true,
+    canManageVideos: next.canManageVideos === 1 || next.canManageVideos === true,
     canDirectPublish: next.canDirectPublish === 1 || next.canDirectPublish === true,
   };
   await model.setMentorPermissions(id, asBool);
@@ -289,6 +294,7 @@ const getQuestion = handler(async (req, res) => {
 // status awal 'draft'. Admin boleh langsung menerbitkan: kirim "status": "published" (atau "PUBLISHED").
 const createQuestion = handler(async (req, res) => {
   const q = parseQuestionBody(req.body);
+  q.subject = normalizeSubjectName(q.subject);
   const status = req.body.status === undefined || req.body.status === ''
     ? 'draft' : normalizeStatus(req.body.status, ['draft', 'published']);
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
@@ -305,6 +311,7 @@ const createQuestion = handler(async (req, res) => {
 const updateQuestion = handler(async (req, res) => {
   const id = v.id(req.params.id);
   const q = parseQuestionBody(req.body);
+  q.subject = normalizeSubjectName(q.subject);
   if (q.tryout_id !== null && !(await model.tryoutExists(q.tryout_id))) {
     throw v.bad('tryout_id tidak ditemukan');
   }
@@ -448,17 +455,16 @@ const setSubtestQuestions = handler(async (req, res) => {
 
 /* ================= 5. JADWAL ================= */
 
-// Body jadwal diterima dua bentuk: snake_case backend dan camelCase web.
-// date = YYYY-MM-DD, start_time/end_time = HH:MM. type web diterjemahkan:
-// 'tryout' -> 'Simulasi Tryout', 'live_mentoring' -> 'Sesi Mentoring'.
+// Body jadwal memakai snake_case (date = YYYY-MM-DD, start_time/end_time = HH:MM).
+// type web diterjemahkan: 'tryout' -> 'Simulasi Tryout', 'live_mentoring' -> 'Sesi Mentoring'.
 const SCHEDULE_TYPES = ['Sesi Mentoring', 'Kelas Akademik', 'Briefing Mentor', 'Simulasi Tryout'];
 const SCHEDULE_STATUSES = ['Terjadwal', 'Berlangsung', 'Selesai', 'Dibatalkan'];
 
 function parseScheduleBody(body = {}) {
   const date = v.str(body.date, 'date', { max: 10, required: true });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw v.bad('date harus YYYY-MM-DD');
-  const startTime = v.str(body.start_time || body.startTime, 'start_time', { max: 5, required: true });
-  const endTime = v.str(body.end_time || body.endTime, 'end_time', { max: 5, required: true });
+  const startTime = v.str(body.start_time, 'start_time', { max: 5, required: true });
+  const endTime = v.str(body.end_time, 'end_time', { max: 5, required: true });
   if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
     throw v.bad('start_time dan end_time harus HH:MM');
   }
@@ -468,7 +474,7 @@ function parseScheduleBody(body = {}) {
   const typeRaw = String(body.type || 'Sesi Mentoring');
   const typeMap = { tryout: 'Simulasi Tryout', live_mentoring: 'Sesi Mentoring' };
   const type = typeMap[typeRaw] || v.oneOf(typeRaw, 'type', SCHEDULE_TYPES);
-  let studentIds = body.student_ids !== undefined ? body.student_ids : body.studentIds;
+  let studentIds = body.student_ids;
   if (studentIds === undefined || studentIds === null) studentIds = [];
   if (!Array.isArray(studentIds)) throw v.bad('student_ids harus array berisi id siswa');
   for (const sid of studentIds) {
@@ -479,10 +485,10 @@ function parseScheduleBody(body = {}) {
     title: v.str(body.title, 'title', { max: 150, required: true }),
     starts_at: startsAt,
     ends_at: endsAt,
-    mentor_id: (body.mentor_id === undefined && body.mentorId === undefined) ? null
-      : v.int(body.mentor_id !== undefined ? body.mentor_id : body.mentorId, 'mentor_id', { min: 1 }),
+    mentor_id: body.mentor_id === undefined ? null : v.int(body.mentor_id, 'mentor_id', { min: 1 }),
     platform: v.oneOf(body.platform, 'platform', ['Zoom', 'Google Meet', 'Aplikasi Internal']) || 'Zoom',
-    meet_url: v.url(body.meet_url || body.meetUrl, 'meet_url'),
+    meet_url: v.url(body.meet_url ?? body.meeting_url, 'meet_url'),
+    recording_url: v.url(body.recording_url, 'recording_url'),
     status: v.oneOf(body.status, 'status', SCHEDULE_STATUSES) || 'Terjadwal',
     student_ids: studentIds,
     notes: v.str(body.notes, 'notes', { max: 5000 }),
@@ -558,22 +564,22 @@ const listSchedulesByMentor = handler(async (req, res) => {
   res.json({ success: true, message: 'Daftar jadwal mentor', data, meta: buildMeta(f, total) });
 });
 
-// GET /api/admin/schedules/check-conflicts?date=&startTime=&endTime=&mentorId=&excludeId=
+// GET /api/admin/schedules/check-conflicts?date=&start_time=&end_time=&mentor_id=&exclude_id=
 // (WAJIB didaftarkan SEBELUM /schedules/:id di routes — lihat Langkah 3.)
 const checkConflicts = handler(async (req, res) => {
   const date = v.str(req.query.date, 'date', { max: 10, required: true });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw v.bad('date harus YYYY-MM-DD');
-  const startTime = v.str(req.query.startTime, 'startTime', { max: 5, required: true });
-  const endTime = v.str(req.query.endTime, 'endTime', { max: 5, required: true });
+  const startTime = v.str(req.query.start_time, 'start_time', { max: 5, required: true });
+  const endTime = v.str(req.query.end_time, 'end_time', { max: 5, required: true });
   if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
-    throw v.bad('startTime dan endTime harus HH:MM');
+    throw v.bad('start_time dan end_time harus HH:MM');
   }
-  const mentorId = v.int(req.query.mentorId, 'mentorId', { min: 1, required: true });
-  const excludeId = req.query.excludeId !== undefined
-    ? v.int(req.query.excludeId, 'excludeId', { min: 1 }) : undefined;
+  const mentorId = v.int(req.query.mentor_id, 'mentor_id', { min: 1, required: true });
+  const excludeId = req.query.exclude_id !== undefined
+    ? v.int(req.query.exclude_id, 'exclude_id', { min: 1 }) : undefined;
   const start = `${date} ${startTime}:00`;
   const end = `${date} ${endTime}:00`;
-  if (end <= start) throw v.bad('endTime harus setelah startTime');
+  if (end <= start) throw v.bad('end_time harus setelah start_time');
   const rows = await model.findConflicts({ start, end, mentorId, excludeId });
   const data = await attachStudentNames(rows);
   res.json({ success: true, message: 'Cek bentrok jadwal', data });
@@ -595,22 +601,18 @@ const setMaterialStatus = handler(async (req, res) => {
   if (currentLower === target) {
     return res.json({ success: true, message: 'Status materi tidak berubah', data: material });
   }
-  let action;
-  if (target === 'draft') {
-    if (material.status === 'published') action = 'unpublish';
-    else if (material.status === 'pending_review') {
-      if (!reason) throw v.bad('reason wajib diisi saat mengembalikan materi ke draft');
-      action = 'reject';
-    } else {
-      throw v.bad(`Materi berstatus "${material.status}" tidak bisa kembali ke draft`, 409);
-    }
-  } else if (target === 'review') action = 'submit';
-  else if (target === 'approved') action = 'approve';
-  else if (target === 'rejected') {
-    if (!reason) throw v.bad('reason wajib diisi saat menolak materi');
-    action = 'reject';
-  } else if (target === 'published') action = 'publish';
-  const updated = await applyAction(id, action, reason);
+  if (target === 'rejected' && !reason) {
+    throw v.bad('reason wajib diisi saat menolak materi');
+  }
+  const dbStatus = target === 'review' ? 'pending_review' : target === 'rejected' ? 'draft' : target;
+  const isPublished = dbStatus === 'published' ? 1 : 0;
+  const reviewNote = target === 'rejected' ? reason : target === 'published' ? null : material.review_note;
+  await contentModel.setMaterialStatus(id, material.status, {
+    status: dbStatus,
+    isPublished,
+    reviewNote,
+  });
+  const updated = await contentModel.getMaterial(id);
   await logAdminAction(req, `Ubah status materi menjadi ${target}`, 'MATERIAL', id, updated.title, reason);
   res.json({ success: true, message: `Status materi diubah menjadi ${target}`, data: updated });
 });
@@ -629,14 +631,6 @@ const SETTING_DEFS = [
   { key: 'notify_on_content_submission', type: 'bool', def: true },
   { key: 'notify_on_schedule_conflict', type: 'bool', def: true },
 ];
-const CAMEL_TO_KEY = {
-  platformName: 'platform_name', academicYear: 'academic_year', supportEmail: 'support_email',
-  allowStudentRegistration: 'allow_student_registration',
-  duplicateSimilarityThreshold: 'duplicate_similarity_threshold',
-  maintenanceMode: 'maintenance_mode',
-  notifyOnContentSubmission: 'notify_on_content_submission',
-  notifyOnScheduleConflict: 'notify_on_schedule_conflict',
-};
 
 function settingsObject(stored) {
   const out = {};
@@ -656,13 +650,11 @@ const getSettings = handler(async (req, res) => {
   res.json({ success: true, message: 'Pengaturan admin', data: settingsObject(stored) });
 });
 
-// PUT /api/admin/settings — terima snake_case ATAU camelCase, sebagian boleh.
+// PUT /api/admin/settings — menerima snake_case, sebagian boleh.
 const updateSettings = handler(async (req, res) => {
   const pairs = [];
   for (const d of SETTING_DEFS) {
-    const camelKey = Object.keys(CAMEL_TO_KEY).find((k) => CAMEL_TO_KEY[k] === d.key);
-    const raw = req.body[d.key] !== undefined ? req.body[d.key]
-      : (camelKey && req.body[camelKey] !== undefined ? req.body[camelKey] : undefined);
+    const raw = req.body[d.key];
     if (raw === undefined) continue;
     if (d.type === 'bool') {
       pairs.push([d.key, v.bool(raw, d.key) ? '1' : '0']);
@@ -701,20 +693,19 @@ const listAuditLogs = handler(async (req, res) => {
 // actor diisi otomatis dari token admin bila tidak dikirim.
 const createAuditLog = handler(async (req, res) => {
   const entry = {
-    actor_role: (req.body.actor_role || req.body.actorRole || '')
-      ? v.oneOf(String(req.body.actor_role || req.body.actorRole).toUpperCase(), 'actor_role', ['ADMIN', 'MENTOR'])
+    actor_role: req.body.actor_role
+      ? v.oneOf(String(req.body.actor_role).toUpperCase(), 'actor_role', ['ADMIN', 'MENTOR'])
       : String((req.user && req.user.role) || 'admin').toUpperCase(),
-    actor_name: v.str(req.body.actor_name || req.body.actorName, 'actor_name', { max: 255 })
+    actor_name: v.str(req.body.actor_name, 'actor_name', { max: 255 })
       || (req.user && req.user.email) || 'Admin',
     action: v.str(req.body.action, 'action', { max: 100, required: true }),
     target_type: v.oneOf(
-      String(req.body.target_type || req.body.targetType || '').toUpperCase(),
+      String(req.body.target_type || '').toUpperCase(),
       'target_type', ['STUDENT', 'MENTOR', 'MATERIAL', 'QUESTION', 'TRYOUT', 'SCHEDULE', 'SETTINGS'],
       { required: true }
     ),
-    target_id: v.str(req.body.target_id !== undefined ? req.body.target_id : req.body.targetId,
-      'target_id', { max: 50, required: true }),
-    target_title: v.str(req.body.target_title || req.body.targetTitle, 'target_title', { max: 255 }),
+    target_id: v.str(req.body.target_id, 'target_id', { max: 50, required: true }),
+    target_title: v.str(req.body.target_title, 'target_title', { max: 255 }),
     details: v.str(req.body.details, 'details', { max: 5000 }),
   };
   const id = await model.createAuditLog(entry);

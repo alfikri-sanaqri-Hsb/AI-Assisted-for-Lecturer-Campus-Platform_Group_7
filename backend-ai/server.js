@@ -31,6 +31,7 @@ const paymentRoutes = require('./src/routes/payment.routes');
 const uploadRoutes = require('./src/routes/upload.routes');
 const proctorRoutes = require('./src/routes/proctor.routes');
 const notificationRoutes = require('./src/routes/notification.routes');
+const flashcardRoutes = require('./src/routes/flashcard.routes');
 
 // Mengimpor database agar koneksi dicek saat server start
 require('./src/config/database');
@@ -42,9 +43,17 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 app.use(securityHeaders);
 const PORT = process.env.PORT || 5000;
 
-// 1. CORS: izinkan request dari frontend
+// 1. CORS: izinkan satu atau beberapa origin frontend (pisah koma di FRONTEND_URL)
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(null, false);
+  },
   credentials: true
 }));
 
@@ -85,6 +94,17 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/panel/mentor', mentorPanelRoutes);
 app.use('/api/proctor', proctorRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/flashcards', flashcardRoutes);
+app.use('/api/notes', require('./src/routes/note.routes'));
+app.use('/api/zoom', require('./src/routes/zoom.routes'));
+app.get('/api/banners', require('./src/controllers/admin.mobile.controller').listPublicBanners);
+app.get('/api/testimonials', require('./src/controllers/admin.mobile.controller').listPublicTestimonials);
+app.get(
+  '/api/live-classes',
+  require('./src/middleware/auth.middleware'),
+  require('./src/middleware/role.middleware')('student'),
+  require('./src/controllers/mentor.controller').getLiveSessions
+);
 
 
 // 4. 404: jika tidak ada route yang cocok

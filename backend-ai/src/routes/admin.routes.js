@@ -6,14 +6,18 @@ const adminTryoutController = require('../controllers/admin.tryout.controller');
 const content = require('../controllers/admin.content.controller');
 const manage = require('../controllers/admin.manage.controller');
 const web = require('../controllers/admin.web.controller');
+const flashcard = require('../controllers/flashcard.controller');
+const mobileAdmin = require('../controllers/admin.mobile.controller');
+const analyticsController = require('../controllers/admin.analytics.controller');
 
 const router = express.Router();
 
 // Semua route di bawah ini: harus login DAN role admin
 router.use(authMiddleware, requireRole('admin'));
 
-// Dashboard
+// Dashboard & Analitik
 router.get('/dashboard', adminController.getDashboard);
+router.get('/analytics', analyticsController.getAnalytics);
 
 // Siswa
 router.get('/students', adminController.listStudents);
@@ -47,8 +51,9 @@ router.post('/videos', content.createVideo);
 router.put('/videos/:id', content.updateVideo);
 router.delete('/videos/:id', content.deleteVideo);
 
-// Pembayaran (pesanan langganan, hanya dibaca)
+// Pembayaran (pesanan langganan + aktivasi manual admin)
 router.get('/orders', manage.listOrders);
+router.post('/orders/:id/activate', manage.activateOrder);
 
 // Tryout dan soal
 router.get('/tryouts', adminTryoutController.listTryouts);
@@ -111,5 +116,27 @@ router.get('/settings', web.getSettings);
 router.put('/settings', web.updateSettings);
 router.get('/audit-logs', web.listAuditLogs);
 router.post('/audit-logs', web.createAuditLog);
+
+// ---------- flashcard (CRUD admin) ----------
+router.get('/flashcards', flashcard.listAdminFlashcards);
+router.post('/flashcards', flashcard.createAdminFlashcard);
+router.put('/flashcards/:id', flashcard.updateAdminFlashcard);
+router.delete('/flashcards/:id', flashcard.deleteAdminFlashcard);
+
+// ---------- konten mobile & broadcast notifikasi (admin) ----------
+router.get('/promo', mobileAdmin.getPromo);
+router.put('/promo', mobileAdmin.updatePromo);
+router.get('/subscription-plans', mobileAdmin.getSubscriptionPlans);
+router.put('/subscription-plans', mobileAdmin.updateSubscriptionPlans);
+router.get('/testimonials', mobileAdmin.listTestimonials);
+router.post('/testimonials', mobileAdmin.createTestimonial);
+router.put('/testimonials/:id', mobileAdmin.updateTestimonial);
+router.patch('/testimonials/:id', mobileAdmin.updateTestimonial);
+router.delete('/testimonials/:id', mobileAdmin.deleteTestimonial);
+router.get('/banners', mobileAdmin.listBanners);
+router.post('/banners', mobileAdmin.createBanner);
+router.put('/banners/:id', mobileAdmin.updateBanner);
+router.delete('/banners/:id', mobileAdmin.deleteBanner);
+router.post('/notifications/broadcast', mobileAdmin.broadcastNotification);
 
 module.exports = router;

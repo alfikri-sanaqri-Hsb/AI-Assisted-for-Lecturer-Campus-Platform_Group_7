@@ -9,7 +9,8 @@ async function getVideos(userId, subject, dateWib) {
   }
 
   const [rows] = await pool.query(
-    `SELECT v.id, v.subject, v.title, v.url, v.duration_minutes,
+    `SELECT v.id, v.subject, v.title, v.description, v.url, v.duration_minutes,
+            COALESCE(v.is_premium, 0) AS is_premium,
             (uv.video_id IS NOT NULL) AS watched_today
      FROM videos v
      LEFT JOIN user_video_views uv
@@ -23,7 +24,7 @@ async function getVideos(userId, subject, dateWib) {
 
 async function findPublishedVideo(videoId) {
   const [rows] = await pool.query(
-    'SELECT id FROM videos WHERE id = ? AND is_published = 1',
+    'SELECT id, subject, title, description, url, duration_minutes, COALESCE(is_premium, 0) AS is_premium FROM videos WHERE id = ? AND is_published = 1',
     [videoId]
   );
   return rows[0] || null;
