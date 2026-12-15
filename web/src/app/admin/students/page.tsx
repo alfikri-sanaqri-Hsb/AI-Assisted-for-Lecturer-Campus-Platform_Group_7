@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Daftar dan manajemen data siswa persiapan UTBK-SNBT Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminStudentsPage() {
   return (
     <div className="space-y-6">

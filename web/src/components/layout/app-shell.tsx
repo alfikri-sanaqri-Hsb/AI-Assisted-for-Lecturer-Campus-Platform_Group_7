@@ -71,16 +71,16 @@ export function AppShell({
         className="pointer-events-none fixed inset-0 z-30 bg-[#383B3F]/30 backdrop-blur-xs opacity-0 transition-opacity peer-checked:pointer-events-auto peer-checked:opacity-100 lg:hidden"
       />
 
-      <aside className="fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-white/68 backdrop-blur-2xl shadow-[4px_0_24px_-8px_rgba(33,69,152,0.06)] ring-1 ring-white/70 transition-[transform,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full peer-checked:max-lg:visible peer-checked:max-lg:translate-x-0">
+      <aside className="fixed inset-y-0 left-0 z-40 flex w-72 flex-col overflow-y-auto overscroll-contain scrollbar-thin bg-white/68 backdrop-blur-2xl shadow-[4px_0_24px_-8px_rgba(33,69,152,0.06)] ring-1 ring-white/70 transition-[transform,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full peer-checked:max-lg:visible peer-checked:max-lg:translate-x-0">
         <div className="flex h-16 shrink-0 items-center justify-between gap-3 px-5">
           <div className="flex items-center gap-3">
-            {/* Logo Brand Sahabat Alfary */}
-            <span
-              aria-hidden="true"
-              className="grid size-9 place-items-center rounded-xl bg-brand-500 text-sm font-bold text-white shadow-sm shadow-brand-500/30"
-            >
-              SA
-            </span>
+            {/* Logo Resmi Sahabat Alfary */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-icon.png"
+              alt="Sahabat Alfary"
+              className="size-9 shrink-0 rounded-xl bg-white p-1 object-contain shadow-sm ring-1 ring-brand-100/80"
+            />
             <div className="leading-tight">
               <p className="text-sm font-bold text-ink">Sahabat Alfary</p>
               <p className="text-xs font-medium text-brand-600">Persiapan UTBK-SNBT</p>
@@ -97,7 +97,7 @@ export function AppShell({
 
         <nav
           aria-label="Navigasi utama"
-          className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
+          className="flex-1 space-y-6 px-3 py-5"
         >
           {groups.map((group) => (
             <div key={group.title}>
@@ -115,7 +115,7 @@ export function AppShell({
           ))}
         </nav>
 
-        <div className="m-3 rounded-2xl bg-brand-50/70 border border-brand-100/70 p-4 text-xs leading-relaxed text-brand-900 backdrop-blur-xs">
+        <div className="m-3 shrink-0 rounded-2xl bg-brand-50/70 border border-brand-100/70 p-4 text-xs leading-relaxed text-brand-900 backdrop-blur-xs">
           <div className="flex items-center gap-1.5 font-semibold text-brand-700">
             <span className="size-2 rounded-full bg-brand-500 animate-pulse" />
             Mode Peran Dashboard
@@ -141,7 +141,7 @@ export function AppShell({
           )}
         </div>
         {realAuth ? (
-          <div className="p-3 pt-1">
+          <div className="shrink-0 p-3 pt-1 pb-4">
             <LogoutButton />
           </div>
         ) : null}

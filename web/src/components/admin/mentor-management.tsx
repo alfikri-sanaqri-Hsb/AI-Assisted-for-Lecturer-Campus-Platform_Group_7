@@ -5,6 +5,7 @@ import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { ErrorState } from "@/components/ui/async-state";
 import { mentorService } from "@/services";
 import type { Mentor, MentorStatus } from "@/types";
@@ -23,6 +24,7 @@ export function AdminMentorManagement() {
   const [permMaterials, setPermMaterials] = useState(false);
   const [permQuestions, setPermQuestions] = useState(false);
   const [permTryouts, setPermTryouts] = useState(false);
+  const [permVideos, setPermVideos] = useState(false);
 
   const loadData = async () => {
     try {
@@ -45,6 +47,7 @@ export function AdminMentorManagement() {
     setPermMaterials(m.permissions.canCreateMaterials);
     setPermQuestions(m.permissions.canCreateQuestions);
     setPermTryouts(m.permissions.canCreateTryouts);
+    setPermVideos(Boolean(m.permissions.canManageVideos));
   };
 
   const handleSavePermissions = async () => {
@@ -55,6 +58,7 @@ export function AdminMentorManagement() {
         canCreateMaterials: permMaterials,
         canCreateQuestions: permQuestions,
         canCreateTryouts: permTryouts,
+        canManageVideos: permVideos,
         canDirectPublish: false,
       },
       "admin"
@@ -70,12 +74,20 @@ export function AdminMentorManagement() {
       sortable: true,
       render: (row) => (
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-xs font-bold text-white shadow-xs">
-            {row.name.slice(0, 2).toUpperCase()}
-          </span>
+          <UserAvatar name={row.name} src={row.avatarUrl} />
           <div className="leading-tight">
             <p className="font-semibold text-ink">{row.name}</p>
             <p className="text-xs text-muted">{row.email}</p>
+            {row.groupUrl ? (
+              <a
+                href={row.groupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-medium text-emerald-700 hover:underline"
+              >
+                Link Konsultasi WA / Grup &rarr;
+              </a>
+            ) : null}
           </div>
         </div>
       ),
@@ -182,6 +194,13 @@ export function AdminMentorManagement() {
       ],
       defaultValue: "Aktif",
     },
+    {
+      name: "groupUrl",
+      label: "Link WhatsApp / Grup Konsultasi (wa.me/...)",
+      type: "text",
+      placeholder: "https://wa.me/6281234567890 atau https://chat.whatsapp.com/...",
+      helpText: "Ditampilkan pada fitur Konsul Mentor di aplikasi mobile agar siswa bisa langsung menghubungi mentor.",
+    },
     { name: "bio", label: "Biografi Singkat & Kredensial", type: "textarea", placeholder: "Lulusan dan keahlian mengajar..." },
   ];
 
@@ -199,11 +218,13 @@ export function AdminMentorManagement() {
         questionsCount: null,
         tryoutsCount: null,
         rating: null,
+        groupUrl: String(newFields.groupUrl || ""),
         bio: String(newFields.bio || ""),
         permissions: {
           canCreateMaterials: false,
           canCreateQuestions: false,
           canCreateTryouts: false,
+          canManageVideos: false,
           canDirectPublish: false,
         },
       },
@@ -262,6 +283,7 @@ export function AdminMentorManagement() {
           name: "Nama Lengkap & Gelar",
           email: "Email Resmi",
           phone: "Nomor WhatsApp",
+          groupUrl: "Link WhatsApp / Grup Konsultasi",
           subject: "Spesialisasi Subtes UTBK",
           assignedStudentsCount: "Jumlah Siswa Binaan",
           materialsCount: "Jumlah Materi Disusun",
@@ -330,6 +352,19 @@ export function AdminMentorManagement() {
                 type="checkbox"
                 checked={permTryouts}
                 onChange={(e) => setPermTryouts(e.target.checked)}
+                className="size-4 rounded border-line text-brand-500 focus:ring-brand-500/20"
+              />
+            </label>
+
+            <label className="flex items-center justify-between cursor-pointer border-t border-line/60 pt-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">Video Pembelajaran</p>
+                <p className="text-xs text-muted">Izinkan mentor menambah, mengedit, dan menghapus video pembelajaran (Gratis &amp; Premium).</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={permVideos}
+                onChange={(e) => setPermVideos(e.target.checked)}
                 className="size-4 rounded border-line text-brand-500 focus:ring-brand-500/20"
               />
             </label>

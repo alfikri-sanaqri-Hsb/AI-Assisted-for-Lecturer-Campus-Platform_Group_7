@@ -86,6 +86,17 @@ export function MentorMaterialAuthoring() {
       ),
     },
     {
+      key: "isPremium",
+      header: "Kategori Akses",
+      sortable: true,
+      render: (row) => (
+        <StatusBadge
+          status={row.isPremium ? "Premium" : "Gratis (Free)"}
+          variant={row.isPremium ? "warning" : "info"}
+        />
+      ),
+    },
+    {
       key: "status",
       header: "Status Kurasi",
       sortable: true,
@@ -178,6 +189,7 @@ export function MentorMaterialAuthoring() {
           summary: payload.summary,
           content: payload.content,
           imageUrl: payload.imageUrl,
+          isPremium: payload.isPremium,
         },
         "mentor",
         ACTIVE_MOCK_MENTOR.id,
@@ -191,6 +203,7 @@ export function MentorMaterialAuthoring() {
           summary: payload.summary,
           content: payload.content,
           imageUrl: payload.imageUrl,
+          isPremium: payload.isPremium,
           authorId: ACTIVE_MOCK_MENTOR.id,
           authorName: ACTIVE_MOCK_MENTOR.name,
           status: "DRAFT",

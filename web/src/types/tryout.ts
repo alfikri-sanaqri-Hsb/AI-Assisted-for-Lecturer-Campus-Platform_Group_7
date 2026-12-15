@@ -20,6 +20,7 @@ export interface TryoutPackage {
   status: ContentStatus;
   rejectionReason?: string;
   isActive: boolean;
+  isPremium?: boolean;
   withdrawalRequested?: boolean;
   withdrawalReason?: string;
   history: ContentAuditTrail[];

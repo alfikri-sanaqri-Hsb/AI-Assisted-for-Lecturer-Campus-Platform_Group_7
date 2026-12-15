@@ -34,6 +34,7 @@ export interface QuestionBankItem {
   status: ContentStatus;
   rejectionReason?: string;
   isActive: boolean;
+  isPremium?: boolean;
   duplicateFlag?: DuplicateDetectionResult;
   history: ContentAuditTrail[];
   createdAt: string;

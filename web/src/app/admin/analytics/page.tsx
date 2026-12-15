@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: "Analitik platform Sahabat Alfary untuk Admin.",
 };
 
+export const instant = false;
+
 export default function AdminAnalyticsPage() {
   return (
     <div className="space-y-6">

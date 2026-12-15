@@ -297,6 +297,7 @@ export class ApiMentorRepository implements IMentorRepository {
         name: data.name,
         email: data.email || undefined,
         phone: data.phone || undefined,
+        groupUrl: data.groupUrl || undefined,
         password: data.password || undefined,
         subjects: data.subject,
         bio: data.bio,
@@ -324,6 +325,7 @@ export class ApiMentorRepository implements IMentorRepository {
         name: data.name,
         email: data.email || undefined,
         phone: data.phone || undefined,
+        groupUrl: data.groupUrl || undefined,
         subjects: data.subject,
         bio: data.bio,
         isActive: data.status !== undefined ? data.status !== "Nonaktif" : undefined,
@@ -391,6 +393,7 @@ export class ApiMaterialRepository implements IMaterialRepository {
         description: data.summary,
         content: data.content,
         imageUrl: data.imageUrl || undefined,
+        isPremium: data.isPremium ?? false,
         status: role === "admin" && data.status === "PUBLISHED" ? "published" : undefined,
       },
     });
@@ -408,6 +411,7 @@ export class ApiMaterialRepository implements IMaterialRepository {
         description: data.summary,
         content: data.content,
         imageUrl: data.imageUrl || undefined,
+        ...(data.isPremium !== undefined ? { isPremium: data.isPremium } : {}),
       },
     });
     return mapMaterial(raw);
@@ -576,6 +580,7 @@ export class ApiTryoutRepository implements ITryoutRepository {
         title: data.title,
         description: data.description,
         durationMinutes: data.durationMinutes,
+        isPremium: data.isPremium ?? false,
       },
     });
     return mapTryout(raw);
@@ -590,6 +595,7 @@ export class ApiTryoutRepository implements ITryoutRepository {
         title: data.title,
         description: data.description,
         durationMinutes: data.durationMinutes,
+        ...(data.isPremium !== undefined ? { isPremium: data.isPremium } : {}),
       },
     });
     return mapTryout(raw);
@@ -683,6 +689,7 @@ export class ApiScheduleRepository implements IScheduleRepository {
         mentorId: data.mentorId ? Number(data.mentorId) : undefined,
         platform: data.platform,
         meetUrl: data.meetUrl,
+        recordingUrl: data.recordingUrl || undefined,
         status: data.status,
         studentIds: data.studentIds?.map(Number).filter(Number.isFinite) ?? [],
         notes: data.notes,
@@ -704,6 +711,7 @@ export class ApiScheduleRepository implements IScheduleRepository {
         mentorId: data.mentorId ? Number(data.mentorId) : undefined,
         platform: data.platform,
         meetUrl: data.meetUrl,
+        recordingUrl: data.recordingUrl || undefined,
         status: data.status,
         studentIds: data.studentIds?.map(Number).filter(Number.isFinite),
         notes: data.notes,

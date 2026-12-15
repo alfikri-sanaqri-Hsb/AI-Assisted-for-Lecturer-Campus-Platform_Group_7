@@ -330,6 +330,22 @@ export function AdminQuestionBankManagement() {
       },
     },
     {
+      key: "isPremium",
+      header: "Paket",
+      sortable: true,
+      render: (row) => (
+        <span
+          className={`inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold border ${
+            row.isPremium
+              ? "bg-amber-50 text-amber-700 border-amber-200"
+              : "bg-sky-50 text-sky-700 border-sky-200"
+          }`}
+        >
+          {row.isPremium ? "Premium" : "Gratis"}
+        </span>
+      ),
+    },
+    {
       key: "status",
       header: "Status",
       sortable: true,

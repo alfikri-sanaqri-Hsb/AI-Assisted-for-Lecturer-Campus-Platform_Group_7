@@ -115,6 +115,16 @@ export function AdminScheduleManagement() {
               Tautan Sesi &rarr;
             </a>
           )}
+          {row.recordingUrl && (
+            <a
+              href={row.recordingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-[11px] text-rose-600 hover:underline truncate max-w-[140px]"
+            >
+              Rekaman YouTube &rarr;
+            </a>
+          )}
         </div>
       ),
     },
@@ -206,7 +216,14 @@ export function AdminScheduleManagement() {
       ],
       defaultValue: "Zoom",
     },
-    { name: "meetUrl", label: "Tautan Ruang Virtual", type: "text", placeholder: "https://zoom.us/j/..." },
+    { name: "meetUrl", label: "Tautan Ruang Virtual (Zoom / Meet)", type: "text", placeholder: "https://zoom.us/j/..." },
+    {
+      name: "recordingUrl",
+      label: "Link Rekaman YouTube (Opsional)",
+      type: "text",
+      placeholder: "https://youtu.be/... atau https://www.youtube.com/watch?v=...",
+      helpText: "Diputar langsung di aplikasi mobile setelah kelas selesai.",
+    },
     {
       name: "status",
       label: "Status Pelaksanaan",
@@ -245,6 +262,7 @@ export function AdminScheduleManagement() {
         mentorName: selectedMentor.name,
         platform: (newFields.platform as "Zoom" | "Google Meet" | "Aplikasi Internal") || "Zoom",
         meetUrl: String(newFields.meetUrl || ""),
+        recordingUrl: String(newFields.recordingUrl || ""),
         status: (newFields.status as ScheduleStatus) || "Terjadwal",
         notes: String(newFields.notes || ""),
         managedByAdmin: true,
@@ -337,6 +355,7 @@ export function AdminScheduleManagement() {
           mentorName: "Mentor Bertugas",
           platform: "Platform Tatap Muka",
           meetUrl: "Tautan Virtual Meeting",
+          recordingUrl: "Link Rekaman YouTube",
           status: "Status Pelaksanaan",
           notes: "Catatan Bimbingan / Materi",
           createdAt: "Ditetapkan Pada",

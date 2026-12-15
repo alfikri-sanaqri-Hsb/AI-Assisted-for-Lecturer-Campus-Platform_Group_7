@@ -30,6 +30,7 @@ export interface MaterialFormPayload {
   summary: string;
   content: string;
   imageUrl?: string;
+  isPremium: boolean;
   status: ContentStatus;
 }
 
@@ -52,6 +53,7 @@ export function MaterialFormModal({
   const [summary, setSummary] = useState("");
   const [content, setContent] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [isPremium, setIsPremium] = useState(false);
   const [status, setStatus] = useState<ContentStatus>("DRAFT");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,6 +69,7 @@ export function MaterialFormModal({
         setSummary(editing.summary || "");
         setContent(editing.content || "");
         setImageUrl(editing.imageUrl || "");
+        setIsPremium(Boolean(editing.isPremium));
         setStatus(editing.status || "DRAFT");
       } else {
         setTitle("");
@@ -75,7 +78,8 @@ export function MaterialFormModal({
         setSummary("");
         setContent("");
         setImageUrl("");
-        setStatus("DRAFT");
+        setIsPremium(false);
+        setStatus(role === "admin" ? "PUBLISHED" : "DRAFT");
       }
       setError(null);
     }, 0);
@@ -122,6 +126,7 @@ export function MaterialFormModal({
           summary: summary.trim(),
           content: content.trim(),
           imageUrl: imageUrl.trim() || undefined,
+          isPremium,
           status,
         },
         editing?.id,
@@ -251,21 +256,34 @@ export function MaterialFormModal({
           )}
         </div>
 
-        {role === "admin" && (
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="block font-semibold text-ink mb-1">Status Materi</label>
+            <label className="block font-semibold text-ink mb-1">Kategori Akses *</label>
             <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ContentStatus)}
+              value={isPremium ? "premium" : "free"}
+              onChange={(e) => setIsPremium(e.target.value === "premium")}
               className="w-full rounded-xl bg-white/85 px-3 py-2 ring-1 ring-line/80"
             >
-              <option value="DRAFT">Draf (DRAFT)</option>
-              <option value="APPROVED">Disetujui (APPROVED)</option>
-              <option value="PUBLISHED">Diterbitkan (PUBLISHED)</option>
-              <option value="DEACTIVATED">Dinonaktifkan (DEACTIVATED)</option>
+              <option value="free">Gratis (Free)</option>
+              <option value="premium">Premium</option>
             </select>
           </div>
-        )}
+          {role === "admin" && (
+            <div>
+              <label className="block font-semibold text-ink mb-1">Status Materi</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ContentStatus)}
+                className="w-full rounded-xl bg-white/85 px-3 py-2 ring-1 ring-line/80"
+              >
+                <option value="DRAFT">Draf (DRAFT)</option>
+                <option value="APPROVED">Disetujui (APPROVED)</option>
+                <option value="PUBLISHED">Diterbitkan (PUBLISHED)</option>
+                <option value="DEACTIVATED">Dinonaktifkan (DEACTIVATED)</option>
+              </select>
+            </div>
+          )}
+        </div>
 
         <div className="flex justify-end gap-2 pt-2">
           <button

@@ -1,5 +1,6 @@
 import { questionBankRepository } from "@/repositories";
 import { isApiDomain } from "@/config/data-source";
+import { fetchAllRepositoryPages } from "./pagination-helper";
 import type { QuestionBankItem, DuplicateDetectionResult } from "@/types";
 
 /**
@@ -84,7 +85,7 @@ export class QuestionBankService {
   }
 
   async getAllQuestions(): Promise<QuestionBankItem[]> {
-    return questionBankRepository.getAll();
+    return fetchAllRepositoryPages(questionBankRepository);
   }
 
   async getQuestionsByMentor(mentorId: string): Promise<QuestionBankItem[]> {

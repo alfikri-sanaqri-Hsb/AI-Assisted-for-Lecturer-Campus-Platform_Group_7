@@ -13,6 +13,7 @@ export interface Student {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   phone: string;
   grade: string;
   school: string;
@@ -39,6 +40,7 @@ export interface StudentListItem {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   phone?: string | null;
   grade?: string | null;
   school?: string | null;

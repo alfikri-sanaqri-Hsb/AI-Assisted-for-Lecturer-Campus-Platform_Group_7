@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Manajemen kurikulum materi pembelajaran UTBK-SNBT Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminMaterialsPage() {
   return (
     <div className="space-y-6">

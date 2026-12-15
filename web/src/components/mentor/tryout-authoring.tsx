@@ -100,6 +100,17 @@ export function MentorTryoutAuthoring() {
       },
     },
     {
+      key: "isPremium",
+      header: "Paket",
+      sortable: true,
+      render: (row) => (
+        <StatusBadge
+          status={row.isPremium ? "Premium" : "Gratis"}
+          variant={row.isPremium ? "warning" : "info"}
+        />
+      ),
+    },
+    {
       key: "status",
       header: "Status Kurasi",
       sortable: true,
@@ -132,6 +143,17 @@ export function MentorTryoutAuthoring() {
     },
     { name: "description", label: "Deskripsi & Petunjuk Simulasi", type: "textarea", required: true, placeholder: "Tuliskan cakupan subtes dan panduan pengerjaan paket..." },
     {
+      name: "accessLevel",
+      label: "Kategori Paket",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Gratis (Free)", value: "free" },
+        { label: "Premium", value: "premium" },
+      ],
+      defaultValue: "free",
+    },
+    {
       name: "status",
       label: "Status Awal",
       type: "select",
@@ -152,6 +174,7 @@ export function MentorTryoutAuthoring() {
         targetBatch: String(newFields.targetBatch),
         durationMinutes: Number(newFields.durationMinutes || 195),
         totalQuestions: Number(newFields.totalQuestions || 155),
+        isPremium: String(newFields.accessLevel || "free") === "premium",
         subtests: [
           { name: "Penalaran Umum (PU)", questionCount: 30, durationMinutes: 30 },
           { name: "Pengetahuan Kuantitatif (PK)", questionCount: 20, durationMinutes: 20 },

@@ -207,6 +207,7 @@ export function AdminMaterialManagement() {
           summary: payload.summary,
           content: payload.content,
           imageUrl: payload.imageUrl,
+          isPremium: payload.isPremium,
         },
         "admin",
       );
@@ -228,6 +229,7 @@ export function AdminMaterialManagement() {
           summary: payload.summary,
           content: payload.content,
           imageUrl: payload.imageUrl,
+          isPremium: payload.isPremium,
           authorId: MOCK_IDENTITIES.admin.id,
           authorName: ADMIN_NAME,
           status: payload.status,
@@ -280,6 +282,17 @@ export function AdminMaterialManagement() {
       className: "text-center",
       render: (row) => (
         <span className="font-semibold text-ink tabular-nums">{(row.totalAccess ?? 0).toLocaleString("id-ID")}x</span>
+      ),
+    },
+    {
+      key: "isPremium",
+      header: "Paket",
+      sortable: true,
+      render: (row) => (
+        <StatusBadge
+          status={row.isPremium ? "Premium" : "Gratis"}
+          variant={row.isPremium ? "warning" : "info"}
+        />
       ),
     },
     {

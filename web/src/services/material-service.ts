@@ -1,5 +1,6 @@
 import { materialRepository } from "@/repositories";
 import { isApiDomain } from "@/config/data-source";
+import { fetchAllRepositoryPages } from "./pagination-helper";
 import type { LearningMaterial } from "@/types";
 
 export class MaterialService {
@@ -7,7 +8,7 @@ export class MaterialService {
    * Mengambil semua materi (Admin melihat semua).
    */
   async getAllMaterials(): Promise<LearningMaterial[]> {
-    return materialRepository.getAll();
+    return fetchAllRepositoryPages(materialRepository);
   }
 
   /**

@@ -207,7 +207,7 @@ type ConfirmModalProps = {
   title: string;
   message: string;
   confirmLabel?: string;
-  confirmVariant?: "danger" | "brand";
+  confirmVariant?: "danger" | "brand" | "warning";
 };
 
 export function ConfirmModal(props: ConfirmModalProps) {
@@ -216,6 +216,8 @@ export function ConfirmModal(props: ConfirmModalProps) {
   if (!props.isOpen) return null;
   return <ConfirmModalBody {...props} />;
 }
+
+export const ConfirmationModal = ConfirmModal;
 
 function ConfirmModalBody({
   onClose,
@@ -273,7 +275,9 @@ function ConfirmModalBody({
             className={`min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               confirmVariant === "danger"
                 ? "bg-rose-600 hover:bg-rose-700 shadow-rose-600/20"
-                : "bg-brand-500 hover:bg-brand-600 shadow-brand-500/20"
+                : confirmVariant === "warning"
+                  ? "bg-amber-600 hover:bg-amber-700 shadow-amber-600/20"
+                  : "bg-brand-600 hover:bg-brand-700 shadow-brand-600/20"
             }`}
           >
             {pending ? "Memproses..." : confirmLabel}
@@ -286,7 +290,9 @@ function ConfirmModalBody({
           className={`grid size-14 place-items-center rounded-2xl ${
             confirmVariant === "danger"
               ? "bg-rose-50 text-rose-600 border border-rose-200/60"
-              : "bg-brand-50 text-brand-600 border border-brand-200/60"
+              : confirmVariant === "warning"
+                ? "bg-amber-50 text-amber-600 border border-amber-200/60"
+                : "bg-brand-50 text-brand-600 border border-brand-200/60"
           }`}
         >
           <Icon name="alert" className="size-7" />

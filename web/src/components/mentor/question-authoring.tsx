@@ -110,6 +110,17 @@ export function MentorQuestionAuthoring() {
       },
     },
     {
+      key: "isPremium",
+      header: "Kategori Akses",
+      sortable: true,
+      render: (row) => (
+        <StatusBadge
+          status={row.isPremium ? "Premium" : "Gratis (Free)"}
+          variant={row.isPremium ? "warning" : "info"}
+        />
+      ),
+    },
+    {
       key: "status",
       header: "Status Soal",
       sortable: true,

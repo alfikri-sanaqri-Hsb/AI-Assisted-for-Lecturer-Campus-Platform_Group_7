@@ -1,4 +1,5 @@
 import { mentorRepository } from "@/repositories";
+import { fetchAllRepositoryPages } from "./pagination-helper";
 import type { Mentor, MentorPermissions, MentorStatus } from "@/types";
 
 export class MentorService {
@@ -6,7 +7,7 @@ export class MentorService {
    * Mengambil seluruh daftar mentor (Kewenangan Admin).
    */
   async getAllMentors(): Promise<Mentor[]> {
-    return mentorRepository.getAll();
+    return fetchAllRepositoryPages(mentorRepository);
   }
 
   /**

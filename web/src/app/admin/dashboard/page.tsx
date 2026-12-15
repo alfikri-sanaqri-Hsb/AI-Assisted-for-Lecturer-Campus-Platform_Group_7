@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Pusat kendali dan manajemen operasional platform persiapan UTBK-SNBT Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminDashboardPage() {
   return <AdminDashboardClient />;
 }

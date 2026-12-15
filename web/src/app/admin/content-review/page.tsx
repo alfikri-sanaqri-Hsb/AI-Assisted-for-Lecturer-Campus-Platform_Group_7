@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Antrean verifikasi dan kurasi naskah soal dan materi mentor Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminContentReviewPage() {
   return (
     <div className="space-y-6">

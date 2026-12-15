@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Pusat verifikasi dan kurasi naskah Bank Soal persiapan UTBK-SNBT Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminQuestionBankPage() {
   return (
     <div className="space-y-6">

@@ -35,6 +35,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       title: "Akademik",
       items: [
         { label: "Materi Pembelajaran", icon: "book", href: "/admin/materials" },
+        { label: "Video Pembelajaran", icon: "eye", href: "/admin/videos" },
         { label: "Flashcard", icon: "flashcard", href: "/admin/flashcards" },
         { label: "Bank Soal", icon: "file", href: "/admin/question-bank" },
         { label: "Paket TryOut", icon: "clipboard", href: "/admin/tryout-packages" },
@@ -43,7 +44,12 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
     },
     {
       title: "Konten",
-      items: [{ label: "Peninjauan Konten", icon: "review", href: "/admin/content-review" }],
+      items: [
+        { label: "Peninjauan Konten", icon: "review", href: "/admin/content-review" },
+        { label: "Banner Promo", icon: "book", href: "/admin/banners" },
+        { label: "Testimoni Alumni", icon: "users", href: "/admin/testimonials" },
+        { label: "Transaksi & Langganan", icon: "clipboard", href: "/admin/transactions" },
+      ],
     },
     {
       title: "Pengaturan",
@@ -62,6 +68,7 @@ export const NAV_BY_ROLE: Record<Role, NavGroup[]> = {
       title: "Akademik",
       items: [
         { label: "Materi Pembelajaran", icon: "book", href: "/mentor/materials" },
+        { label: "Video Pembelajaran", icon: "eye", href: "/mentor/videos" },
         { label: "Bank Soal", icon: "file", href: "/mentor/question-bank" },
         { label: "Paket TryOut", icon: "clipboard", href: "/mentor/tryout-packages" },
         { label: "Jadwal", icon: "calendar", href: "/mentor/schedules" },

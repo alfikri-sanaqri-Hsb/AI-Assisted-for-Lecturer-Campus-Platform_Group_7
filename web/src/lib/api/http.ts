@@ -106,7 +106,23 @@ function isVerifiedPanelRequest(path: string, verb: string): boolean {
     // Admin flashcards
     (path === "/admin/flashcards" && (verb === "GET" || verb === "POST")) ||
     (/^\/admin\/flashcards\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
+    // Admin orders / transactions
+    (path === "/admin/orders" && verb === "GET") ||
+    (/^\/admin\/orders\/[^/]+\/activate$/.test(path) && verb === "POST") ||
+    // Admin banners
+    (path === "/admin/banners" && (verb === "GET" || verb === "POST")) ||
+    (/^\/admin\/banners\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
+    // Admin testimonials
+    (path === "/admin/testimonials" && (verb === "GET" || verb === "POST")) ||
+    (/^\/admin\/testimonials\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
+    // Admin videos
+    (path === "/admin/videos" && (verb === "GET" || verb === "POST")) ||
+    (/^\/admin\/videos\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
+    // Admin analytics
+    (path === "/admin/analytics" && verb === "GET") ||
     // Mentor panel
+    (path === "/panel/mentor/videos" && (verb === "GET" || verb === "POST")) ||
+    (/^\/panel\/mentor\/videos\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||
     (path === "/panel/mentor/summary" && verb === "GET") ||
     (path === "/panel/mentor/materials" && (verb === "GET" || verb === "POST")) ||
     (/^\/panel\/mentor\/materials\/[^/]+$/.test(path) && (verb === "PUT" || verb === "DELETE")) ||

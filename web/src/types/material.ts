@@ -19,6 +19,7 @@ export interface LearningMaterial {
   status: ContentStatus;
   rejectionReason?: string;
   isActive: boolean;
+  isPremium?: boolean;
   totalAccess: number;
   history: ContentAuditTrail[];
   createdAt: string;

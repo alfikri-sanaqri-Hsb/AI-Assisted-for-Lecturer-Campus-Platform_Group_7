@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
-import { GlassModal } from "@/components/ui/data-table/table-modal";
+import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { TryoutSubtestModal } from "@/components/admin/tryout-subtest-modal";
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
@@ -28,6 +28,10 @@ export function AdminTryoutManagement() {
   // Modal Rincian Subtes
   const [viewItem, setViewItem] = useState<TryoutPackage | null>(null);
   const [subtestTarget, setSubtestTarget] = useState<TryoutPackage | null>(null);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    item: TryoutPackage;
+    action: "publish" | "deactivate";
+  } | null>(null);
 
   const loadData = async () => {
     try {
@@ -105,6 +109,17 @@ export function AdminTryoutManagement() {
     { name: "durationMinutes", label: "Total Durasi (menit)", type: "number", required: true, min: 15, max: 300, defaultValue: 195 },
     { name: "totalQuestions", label: "Total Butir Soal", type: "number", required: true, min: 1, max: 300, defaultValue: 155 },
     {
+      name: "accessLevel",
+      label: "Kategori Paket",
+      type: "select",
+      required: true,
+      options: [
+        { label: "Gratis (Free)", value: "free" },
+        { label: "Premium", value: "premium" },
+      ],
+      defaultValue: "free",
+    },
+    {
       name: "status",
       label: "Status Awal",
       type: "select",
@@ -125,6 +140,7 @@ export function AdminTryoutManagement() {
         description: String(values.description || ""),
         durationMinutes: Number(values.durationMinutes) || 195,
         totalQuestions: Number(values.totalQuestions) || 155,
+        isPremium: String(values.accessLevel || "free") === "premium",
         subtests: [],
         questionIds: [],
         authorId: MOCK_IDENTITIES.admin.id,
@@ -147,17 +163,23 @@ export function AdminTryoutManagement() {
         description: String(values.description || ""),
         durationMinutes: Number(values.durationMinutes) || 195,
         totalQuestions: Number(values.totalQuestions) || 155,
+        isPremium: String(values.accessLevel || (existing?.isPremium ? "premium" : "free")) === "premium",
       },
       "admin",
     );
     const nextStatus = values.status as ContentStatus | undefined;
     if (nextStatus && existing && nextStatus !== existing.status) {
-      if (nextStatus === "PUBLISHED") {
-        await tryoutService.publishTryout(String(id), ADMIN_NAME);
-      } else if (nextStatus === "APPROVED") {
-        await tryoutService.approveTryout(String(id), ADMIN_NAME);
-      } else if (nextStatus === "DEACTIVATED" || nextStatus === "DRAFT") {
-        await tryoutService.deactivateTryout(String(id), ADMIN_NAME, "Diubah ke nonaktif/draf oleh Admin.");
+      try {
+        if (nextStatus === "PUBLISHED") {
+          await tryoutService.publishTryout(String(id), ADMIN_NAME);
+        } else if (nextStatus === "APPROVED") {
+          await tryoutService.approveTryout(String(id), ADMIN_NAME);
+        } else if (nextStatus === "DEACTIVATED" || nextStatus === "DRAFT") {
+          await tryoutService.deactivateTryout(String(id), ADMIN_NAME, "Diubah ke nonaktif/draf oleh Admin.");
+        }
+      } catch (err) {
+        await loadData();
+        throw err;
       }
     }
     await loadData();
@@ -214,6 +236,17 @@ export function AdminTryoutManagement() {
           </span>
         );
       },
+    },
+    {
+      key: "isPremium",
+      header: "Paket",
+      sortable: true,
+      render: (row) => (
+        <StatusBadge
+          status={row.isPremium ? "Premium" : "Gratis"}
+          variant={row.isPremium ? "warning" : "info"}
+        />
+      ),
     },
     {
       key: "status",
@@ -320,10 +353,10 @@ export function AdminTryoutManagement() {
               {(item.status === "APPROVED" || item.status === "DEACTIVATED") && (
                 <button
                   type="button"
-                  onClick={() => void handlePublish(item)}
+                  onClick={() => setStatusConfirm({ item, action: "publish" })}
                   disabled={busy}
                   title="Terbitkan ke Jadwal Siswa"
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:opacity-50"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 text-xs font-semibold border border-emerald-200 transition-colors disabled:opacity-50"
                 >
                   <Icon name="check" className="size-3.5" />
                   <span>Terbitkan</span>
@@ -333,10 +366,10 @@ export function AdminTryoutManagement() {
               {item.status === "PUBLISHED" && (
                 <button
                   type="button"
-                  onClick={() => void handleDeactivate(item)}
+                  onClick={() => setStatusConfirm({ item, action: "deactivate" })}
                   disabled={busy}
                   title="Nonaktifkan Paket (Tanpa Mengubah Isi Asli)"
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:opacity-50"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 px-2 py-1 text-xs font-semibold border border-line transition-colors disabled:opacity-50"
                 >
                   <Icon name="trash" className="size-3" />
                   <span>Nonaktifkan</span>
@@ -454,6 +487,34 @@ export function AdminTryoutManagement() {
           </div>
         </form>
       </GlassModal>
+
+      <ConfirmModal
+        isOpen={!!statusConfirm}
+        onClose={() => setStatusConfirm(null)}
+        onConfirm={async () => {
+          if (!statusConfirm) return;
+          const res =
+            statusConfirm.action === "publish"
+              ? await handlePublish(statusConfirm.item)
+              : await handleDeactivate(statusConfirm.item);
+          if (res.ok) setStatusConfirm(null);
+          return res;
+        }}
+        title={
+          statusConfirm?.action === "publish"
+            ? "Terbitkan Paket TryOut?"
+            : "Nonaktifkan Paket TryOut?"
+        }
+        message={
+          statusConfirm?.action === "publish"
+            ? `Paket "${statusConfirm?.item.title || ""}" akan diterbitkan dan tampil di aplikasi siswa.`
+            : `Paket "${statusConfirm?.item.title || ""}" akan dinonaktifkan sementara dari jadwal aktif simulasi siswa.`
+        }
+        confirmLabel={
+          statusConfirm?.action === "publish" ? "Ya, Terbitkan" : "Ya, Nonaktifkan"
+        }
+        confirmVariant={statusConfirm?.action === "publish" ? "brand" : "warning"}
+      />
     </>
   );
 }

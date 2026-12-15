@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: "Analitik konten milik Mentor Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function MentorAnalyticsPage() {
   return (
     <div className="space-y-6">

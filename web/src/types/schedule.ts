@@ -23,6 +23,7 @@ export interface ScheduleItem {
   studentNames?: string[];
   platform: "Zoom" | "Google Meet" | "Aplikasi Internal";
   meetUrl?: string;
+  recordingUrl?: string;
   status: ScheduleStatus;
   notes?: string;
   managedByAdmin: boolean;

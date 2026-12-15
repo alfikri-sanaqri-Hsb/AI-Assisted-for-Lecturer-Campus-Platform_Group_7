@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Pengelolaan jadwal akademik dan sesi mentoring Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminSchedulesPage() {
   return (
     <div className="space-y-6">

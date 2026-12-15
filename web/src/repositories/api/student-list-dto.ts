@@ -60,11 +60,18 @@ export function mapStudentListItem(value: unknown): StudentListItem {
   const schoolText = nullableText(school);
   const majorText = nullableText(targetMajor);
   const phoneText = typeof value.phone === "string" && value.phone.trim() !== "" ? value.phone : undefined;
+  const avatarText =
+    typeof value.avatarUrl === "string" && value.avatarUrl.trim() !== ""
+      ? value.avatarUrl.trim()
+      : typeof value.photoUrl === "string" && value.photoUrl.trim() !== ""
+        ? value.photoUrl.trim()
+        : undefined;
 
   return {
     id: String(id),
     name,
     email,
+    avatarUrl: avatarText,
     phone: phoneText,
     school: schoolText ?? undefined,
     university: schoolText,

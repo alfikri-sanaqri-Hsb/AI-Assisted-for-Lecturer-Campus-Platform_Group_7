@@ -6,11 +6,16 @@ export const metadata: Metadata = {
   description: "Masuk ke dashboard Admin atau Mentor Sahabat Alfary.",
 };
 
-function BrandMark({ light = false }: { light?: boolean }) {
+function BrandLogo() {
   return (
-    <span className={`grid size-11 shrink-0 place-items-center rounded-2xl text-sm font-extrabold tracking-tight ${light ? "bg-white text-brand-700 shadow-sm" : "bg-brand-600 text-white shadow-md shadow-brand-900/15"}`} aria-hidden="true">
-      SA
-    </span>
+    <div className="inline-flex items-center rounded-2xl bg-white px-3.5 py-2 shadow-sm ring-1 ring-brand-100/80">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/logo-web.jpeg"
+        alt="Sahabat Alfary — Platform Belajar UTBK"
+        className="h-9 w-auto object-contain sm:h-10"
+      />
+    </div>
   );
 }
 
@@ -21,13 +26,7 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-52 -right-40 -z-10 size-[34rem] rounded-full bg-sky-100/80 blur-3xl" aria-hidden="true" />
 
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10 lg:py-7">
-        <div className="flex items-center gap-3">
-          <BrandMark />
-          <div className="leading-tight">
-            <p className="text-sm font-extrabold tracking-tight text-ink">Sahabat Alfary</p>
-            <p className="mt-1 text-[11px] font-medium tracking-wide text-muted">UTBK · SNBT · BELAJAR BERSAMA</p>
-          </div>
-        </div>
+        <BrandLogo />
         <span className="hidden rounded-full border border-brand-100 bg-white/70 px-3.5 py-2 text-xs font-semibold text-brand-700 shadow-sm sm:inline-flex">
           Dashboard Admin &amp; Mentor
         </span>

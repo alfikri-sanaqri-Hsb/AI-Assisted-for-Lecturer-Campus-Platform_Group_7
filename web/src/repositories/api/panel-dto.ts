@@ -81,6 +81,7 @@ function parsePermissions(raw: unknown): MentorPermissions {
     canCreateMaterials: bool(rec.canCreateMaterials, false),
     canCreateQuestions: bool(rec.canCreateQuestions, false),
     canCreateTryouts: bool(rec.canCreateTryouts, false),
+    canManageVideos: bool(rec.canManageVideos ?? rec.canCreateVideos, false),
     canDirectPublish: bool(rec.canDirectPublish, false),
   };
 }
@@ -105,6 +106,7 @@ export function mapMentor(raw: unknown): Mentor {
     id: str(r.id),
     name: str(r.name, "Mentor"),
     email: str(r.mentorEmail ?? r.email),
+    avatarUrl: optStr(r.avatarUrl ?? r.photoUrl),
     phone: str(r.mentorPhone ?? r.phone),
     subject: str(r.subjects ?? r.subject),
     status,
@@ -115,6 +117,7 @@ export function mapMentor(raw: unknown): Mentor {
     rating: nullableNum(r.rating),
     joinedAt: str(r.createdAt ?? r.joinedAt),
     bio: optStr(r.bio),
+    groupUrl: optStr(r.groupUrl),
     permissions: parsePermissions(r.permissions),
   };
 }
@@ -135,6 +138,7 @@ export function mapMaterial(raw: unknown): LearningMaterial {
     status,
     rejectionReason: optStr(r.reviewNote ?? r.rejectionReason),
     isActive: status === "PUBLISHED" || bool(r.isPublished),
+    isPremium: bool(r.isPremium) || str(r.accessLevel).toLowerCase() === "premium",
     totalAccess: num(r.totalAccess),
     history: Array.isArray(r.history) ? r.history : [],
     createdAt: str(r.createdAt),
@@ -213,6 +217,7 @@ export function mapQuestion(raw: unknown): QuestionBankItem {
     status,
     rejectionReason: optStr(r.reviewNote ?? r.rejectionReason),
     isActive: status === "PUBLISHED" || bool(r.isActive),
+    isPremium: bool(r.isPremium) || str(r.accessLevel).toLowerCase() === "premium",
     history: Array.isArray(r.history) ? r.history : [],
     createdAt: str(r.createdAt),
     updatedAt: str(r.updatedAt ?? r.createdAt),
@@ -247,6 +252,7 @@ export function mapTryout(raw: unknown): TryoutPackage {
     status,
     rejectionReason: optStr(r.reviewNote ?? r.rejectionReason),
     isActive: status === "PUBLISHED" || bool(r.isPublished),
+    isPremium: bool(r.isPremium) || str(r.accessLevel).toLowerCase() === "premium",
     withdrawalRequested: bool(r.withdrawalRequested),
     withdrawalReason: optStr(r.withdrawalReason),
     history: Array.isArray(r.history) ? r.history : [],
@@ -280,6 +286,7 @@ export function mapSchedule(raw: unknown): ScheduleItem {
     studentNames: Array.isArray(r.studentNames) ? r.studentNames.map((name) => str(name)) : [],
     platform: (optStr(r.platform) as ScheduleItem["platform"] | undefined) ?? "Zoom",
     meetUrl: optStr(r.meetUrl),
+    recordingUrl: optStr(r.recordingUrl),
     status: (optStr(r.status) as ScheduleStatus | undefined) ?? "Terjadwal",
     notes: optStr(r.notes),
     managedByAdmin: r.managedByAdmin !== undefined ? bool(r.managedByAdmin) : true,

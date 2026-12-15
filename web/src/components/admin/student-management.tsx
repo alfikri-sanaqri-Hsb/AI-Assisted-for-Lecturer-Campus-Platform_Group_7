@@ -8,6 +8,7 @@ import {
 import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal";
 import { Icon } from "@/components/ui/icon";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
 import { studentService } from "@/services";
@@ -60,6 +61,10 @@ export function AdminStudentManagement() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<StudentListItem | null>(null);
+  const [statusTarget, setStatusTarget] = useState<{
+    item: StudentListItem;
+    nextStatus: StudentStatus;
+  } | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -206,9 +211,7 @@ export function AdminStudentManagement() {
       sortable: true,
       render: (row) => (
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-100 text-xs font-bold text-brand-700 ring-1 ring-brand-500/20">
-            {row.name.slice(0, 2).toUpperCase()}
-          </span>
+          <UserAvatar name={row.name} src={row.avatarUrl} />
           <div className="leading-tight">
             <p className="font-semibold text-ink">{row.name}</p>
             <p className="text-xs text-muted">{row.email}</p>
@@ -487,7 +490,7 @@ export function AdminStudentManagement() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void handleToggleStatus(item, "Aktif")}
+                  onClick={() => setStatusTarget({ item, nextStatus: "Aktif" })}
                   title="Verifikasi & Aktifkan Akun Siswa"
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 ring-1 ring-emerald-200/70 transition-colors cursor-pointer disabled:opacity-50"
                 >
@@ -500,7 +503,7 @@ export function AdminStudentManagement() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void handleToggleStatus(item, "Nonaktif")}
+                  onClick={() => setStatusTarget({ item, nextStatus: "Nonaktif" })}
                   title="Nonaktifkan Akun Siswa"
                   className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 ring-1 ring-line/70 transition-colors cursor-pointer disabled:opacity-50"
                 >
@@ -602,27 +605,125 @@ export function AdminStudentManagement() {
                 </span>
               </div>
               {detailData?.attempts && detailData.attempts.length > 0 ? (
-                <div className="space-y-2">
-                  <div className="flex items-end gap-2 h-36 pt-4 px-2 rounded-xl bg-brand-50/40">
-                    {detailData.attempts.map((att, idx) => {
-                      const pct = Math.max(8, Math.min(100, Math.round((att.score / 1000) * 100)));
-                      return (
-                        <div key={att.id || idx} className="flex-1 flex flex-col items-center gap-1 min-w-0">
-                          <span className="text-[10px] font-bold text-brand-700 tabular-nums">
-                            {att.score}
-                          </span>
-                          <div
-                            title={`${att.tryoutTitle}: ${att.score}`}
-                            style={{ height: `${pct}%` }}
-                            className="w-full max-w-10 rounded-t-lg bg-gradient-to-t from-brand-600 to-brand-400 transition-all"
-                          />
-                          <span className="w-full truncate text-center text-[10px] text-muted">
-                            TO {idx + 1}
-                          </span>
+                <div className="space-y-3">
+                  {(() => {
+                    const attempts = detailData.attempts;
+                    const plotHeight = 148;
+                    const yTicks = [1000, 750, 500, 250, 0];
+                    const n = attempts.length;
+                    const svgW = Math.max(300, n * 96);
+                    const points = attempts.map((att, idx) => {
+                      const score = Math.min(1000, Math.max(0, Number(att.score) || 0));
+                      const x = ((idx + 0.5) / n) * svgW;
+                      const y = plotHeight - (score / 1000) * plotHeight;
+                      return { x, y, score, att };
+                    });
+                    const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(" ");
+
+                    return (
+                      <div className="relative h-[220px] min-h-[220px] w-full rounded-xl bg-gradient-to-b from-brand-50/50 to-white/80 p-3 pt-4 ring-1 ring-brand-100/70">
+                        <div className="flex h-full gap-2">
+                          {/* Sumbu Y */}
+                          <div className="flex flex-col justify-between pb-6 text-[10px] font-medium text-muted tabular-nums select-none w-8 text-right shrink-0">
+                            {yTicks.map((tick) => (
+                              <span key={tick}>{tick}</span>
+                            ))}
+                          </div>
+
+                          {/* Area Plot */}
+                          <div className="relative flex-1 overflow-x-auto scrollbar-thin">
+                            <div
+                              className="relative flex flex-col justify-end h-full"
+                              style={{ minWidth: `${Math.max(220, n * 76)}px` }}
+                            >
+                              {/* Garis bantu horizontal */}
+                              <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between">
+                                {yTicks.map((tick) => (
+                                  <div key={tick} className="w-full border-t border-dashed border-brand-200/70" />
+                                ))}
+                              </div>
+
+                              {/* Garis Tren SVG */}
+                              {n >= 2 && (
+                                <svg
+                                  viewBox={`0 0 ${svgW} ${plotHeight}`}
+                                  preserveAspectRatio="none"
+                                  className="pointer-events-none absolute inset-x-0 top-1 w-full"
+                                  style={{ height: `${plotHeight}px` }}
+                                  aria-hidden="true"
+                                >
+                                  <polyline
+                                    fill="none"
+                                    stroke="#1d4ed8"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={polylinePoints}
+                                  />
+                                  {points.map((p, idx) => (
+                                    <circle
+                                      key={idx}
+                                      cx={p.x}
+                                      cy={p.y}
+                                      r="4.5"
+                                      fill="#ffffff"
+                                      stroke="#1d4ed8"
+                                      strokeWidth="2.5"
+                                    />
+                                  ))}
+                                </svg>
+                              )}
+
+                              {/* Batang Skor Eksplisit (px) */}
+                              <div
+                                className="relative z-10 flex items-end justify-around gap-3 px-2"
+                                style={{ height: `${plotHeight}px` }}
+                              >
+                                {attempts.map((att, idx) => {
+                                  const rawScore = Number(att.score) || 0;
+                                  const clamped = Math.min(1000, Math.max(0, rawScore));
+                                  const barPx = Math.max(10, Math.round((clamped / 1000) * (plotHeight - 20)));
+                                  return (
+                                    <div
+                                      key={att.id || idx}
+                                      className="group relative flex-1 flex flex-col items-center justify-end h-full min-w-0"
+                                    >
+                                      {/* Tooltip */}
+                                      <div className="pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900/95 px-2.5 py-1 text-[10px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                                        <p className="font-bold">{att.tryoutTitle}</p>
+                                        <p className="text-sky-200">Skor: {rawScore.toFixed(2)} / 1000</p>
+                                      </div>
+
+                                      <span className="mb-1 text-[10px] font-bold text-brand-700 tabular-nums">
+                                        {rawScore}
+                                      </span>
+                                      <div
+                                        title={`${att.tryoutTitle}: ${rawScore}`}
+                                        style={{ height: `${barPx}px` }}
+                                        className="w-full max-w-11 rounded-t-lg bg-gradient-to-t from-brand-600 via-brand-500 to-sky-400 shadow-sm shadow-brand-500/20 transition-all duration-300 group-hover:from-brand-700 group-hover:to-sky-300"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Label Sumbu X */}
+                              <div className="mt-1.5 flex items-center justify-around gap-3 px-2 h-5">
+                                {attempts.map((att, idx) => (
+                                  <span
+                                    key={att.id || idx}
+                                    className="flex-1 truncate text-center text-[10px] font-semibold text-muted"
+                                  >
+                                    TO {idx + 1}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+                    );
+                  })()}
                   <div className="grid gap-1.5 max-h-28 overflow-y-auto scrollbar-thin text-[11px]">
                     {detailData.attempts.map((att, idx) => (
                       <div key={att.id || idx} className="flex items-center justify-between rounded-lg bg-white/80 px-2.5 py-1 ring-1 ring-line/40">
@@ -699,7 +800,7 @@ export function AdminStudentManagement() {
                   <button
                     type="button"
                     disabled={isPending(selectedRow.id)}
-                    onClick={() => void handleToggleStatus(selectedRow, "Aktif")}
+                    onClick={() => setStatusTarget({ item: selectedRow, nextStatus: "Aktif" })}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Icon name="check" className="size-4" />
@@ -709,7 +810,7 @@ export function AdminStudentManagement() {
                   <button
                     type="button"
                     disabled={isPending(selectedRow.id)}
-                    onClick={() => void handleToggleStatus(selectedRow, "Nonaktif")}
+                    onClick={() => setStatusTarget({ item: selectedRow, nextStatus: "Nonaktif" })}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Icon name="close" className="size-4" />
@@ -730,6 +831,31 @@ export function AdminStudentManagement() {
         message={`Akun siswa "${deleteTarget?.name || ""}" beserta seluruh riwayat tryout dan progresnya akan dihapus permanen. Lanjutkan?`}
         confirmLabel="Ya, Hapus Permanen"
         confirmVariant="danger"
+      />
+
+      <ConfirmModal
+        isOpen={!!statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onConfirm={async () => {
+          if (!statusTarget) return;
+          const res = await handleToggleStatus(statusTarget.item, statusTarget.nextStatus);
+          if (res.ok) setStatusTarget(null);
+          return res;
+        }}
+        title={
+          statusTarget?.nextStatus === "Aktif"
+            ? "Verifikasi & Aktifkan Akun Siswa?"
+            : "Nonaktifkan Akun Siswa?"
+        }
+        message={
+          statusTarget?.nextStatus === "Aktif"
+            ? `Akun siswa "${statusTarget?.item.name || ""}" akan diverifikasi dan diaktifkan kembali.`
+            : `Akun siswa "${statusTarget?.item.name || ""}" akan dinonaktifkan dan tidak dapat mengakses aplikasi sebelum diaktifkan lagi.`
+        }
+        confirmLabel={
+          statusTarget?.nextStatus === "Aktif" ? "Ya, Aktifkan" : "Ya, Nonaktifkan"
+        }
+        confirmVariant={statusTarget?.nextStatus === "Aktif" ? "brand" : "warning"}
       />
     </>
   );

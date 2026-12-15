@@ -102,6 +102,7 @@ export function BatchQuestionModal({
   const [uploadingUid, setUploadingUid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<ContentStatus>("DRAFT");
+  const [isPremium, setIsPremium] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -109,14 +110,16 @@ export function BatchQuestionModal({
       if (editingQuestion) {
         setRows([fromExistingQuestion(editingQuestion)]);
         setStatus(editingQuestion.status || "DRAFT");
+        setIsPremium(Boolean(editingQuestion.isPremium));
       } else {
         setRows([createEmptyRow(1)]);
-        setStatus("DRAFT");
+        setStatus(role === "admin" ? "PUBLISHED" : "DRAFT");
+        setIsPremium(false);
       }
       setError(null);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [isOpen, editingQuestion]);
+  }, [isOpen, editingQuestion, role]);
 
   const updateRow = (uid: string, patch: Partial<DraftQuestionRow>) => {
     setRows((prev) => prev.map((r) => (r.uid === uid ? { ...r, ...patch } : r)));
@@ -191,6 +194,7 @@ export function BatchQuestionModal({
           imageUrl: r.imageUrl || undefined,
           explanation: r.explanation.trim() || "-",
           questionType: r.questionType,
+          isPremium,
         };
         if (r.questionType === "multiple_choice") {
           updatePayload.options = [
@@ -250,6 +254,7 @@ export function BatchQuestionModal({
             authorName,
             status,
             isActive: status === "PUBLISHED",
+            isPremium,
             questionType: r.questionType,
             ...(r.questionType === "short_answer"
               ? {
@@ -289,24 +294,37 @@ export function BatchQuestionModal({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50/60 px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-ink">Status:</span>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ContentStatus)}
-              className="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line focus:outline-none"
-            >
-              <option value="DRAFT">Draf (DRAFT)</option>
-              {role === "admin" ? (
-                <>
-                  <option value="APPROVED">Disetujui (APPROVED)</option>
-                  <option value="PUBLISHED">Diterbitkan (PUBLISHED)</option>
-                  {editingQuestion && <option value="DEACTIVATED">Dinonaktifkan (DEACTIVATED)</option>}
-                </>
-              ) : (
-                <option value="SUBMITTED">Ajukan Verifikasi (SUBMITTED)</option>
-              )}
-            </select>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-ink">Status:</span>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ContentStatus)}
+                className="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line focus:outline-none"
+              >
+                <option value="DRAFT">Draf (DRAFT)</option>
+                {role === "admin" ? (
+                  <>
+                    <option value="APPROVED">Disetujui (APPROVED)</option>
+                    <option value="PUBLISHED">Diterbitkan (PUBLISHED)</option>
+                    {editingQuestion && <option value="DEACTIVATED">Dinonaktifkan (DEACTIVATED)</option>}
+                  </>
+                ) : (
+                  <option value="SUBMITTED">Ajukan Verifikasi (SUBMITTED)</option>
+                )}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-ink">Paket:</span>
+              <select
+                value={isPremium ? "premium" : "free"}
+                onChange={(e) => setIsPremium(e.target.value === "premium")}
+                className="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line focus:outline-none"
+              >
+                <option value="free">Gratis (Free)</option>
+                <option value="premium">Premium</option>
+              </select>
+            </div>
           </div>
           {!editingQuestion && (
             <button

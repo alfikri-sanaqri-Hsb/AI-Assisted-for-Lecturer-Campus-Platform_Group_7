@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Daftar dan manajemen mentor pengajar UTBK-SNBT Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminMentorsPage() {
   return (
     <div className="space-y-6">

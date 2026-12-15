@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: "Kelola kartu hafalan cepat UTBK-SNBT untuk aplikasi Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminFlashcardsPage() {
   return (
     <div className="space-y-6">

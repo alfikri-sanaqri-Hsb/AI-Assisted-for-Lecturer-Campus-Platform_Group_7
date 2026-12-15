@@ -2,7 +2,7 @@ import { API_BASE_URL } from "@/config/data-source";
 import { sessionStore } from "@/lib/auth/session";
 import { ApiRequestError } from "./errors";
 
-export type UploadPurpose = "profile" | "material" | "question";
+export type UploadPurpose = "profile" | "material" | "question" | "banner";
 
 export interface UploadedFileResult {
   url: string;

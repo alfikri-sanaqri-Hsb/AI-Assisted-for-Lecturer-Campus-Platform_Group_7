@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Manajemen dan verifikasi publikasi paket TryOut UTBK-SNBT Sahabat Alfary.",
 };
 
+export const instant = false;
+
 export default function AdminTryoutPackagesPage() {
   return (
     <div className="space-y-6">
