@@ -7,6 +7,7 @@ import { ConfirmModal, GlassModal } from "@/components/ui/data-table/table-modal
 import { Icon } from "@/components/ui/icon";
 import { ActionAlert, ErrorState } from "@/components/ui/async-state";
 import { useActionRunner } from "@/components/ui/use-action-runner";
+import { useConfirmDialog } from "@/components/ui/app-feedback-provider";
 import { request } from "@/lib/api/http";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 
@@ -19,7 +20,7 @@ export interface VideoItem {
   durationMinutes: number;
   sortOrder: number;
   accessLevel: "free" | "premium";
-  status: "published" | "draft";
+  status: "published" | "draft" | "pending_review" | "rejected";
   authorName: string;
 }
 
@@ -35,8 +36,13 @@ const SUBTESTS = [
 
 function mapVideo(raw: unknown): VideoItem {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const isPub = Boolean(r.isPublished) || String(r.status || "").toLowerCase() === "published";
+  const rawStatus = String(r.status || "").toLowerCase();
+  const isPub = Boolean(r.isPublished) || rawStatus === "published";
   const isPrem = Boolean(r.isPremium) || String(r.accessLevel || "").toLowerCase() === "premium";
+  let status: VideoItem["status"] = "draft";
+  if (isPub) status = "published";
+  else if (rawStatus === "pending_review" || rawStatus === "review" || rawStatus === "submitted") status = "pending_review";
+  else if (rawStatus === "rejected") status = "rejected";
   return {
     id: String(r.id ?? ""),
     title: String(r.title ?? ""),
@@ -46,7 +52,7 @@ function mapVideo(raw: unknown): VideoItem {
     durationMinutes: Number(r.durationMinutes ?? 0) || 0,
     sortOrder: Number(r.sortOrder ?? 0) || 0,
     accessLevel: isPrem ? "premium" : "free",
-    status: isPub ? "published" : "draft",
+    status,
     authorName: String(r.authorName ?? "Admin"),
   };
 }
@@ -57,6 +63,7 @@ export function VideoManagement({ role }: { role: "admin" | "mentor" }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { run, notice, dismiss } = useActionRunner();
+  const confirm = useConfirmDialog();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<VideoItem | null>(null);
@@ -99,7 +106,7 @@ export function VideoManagement({ role }: { role: "admin" | "mentor" }) {
     setDescription("");
     setDurationMinutes(10);
     setAccessLevel("free");
-    setStatus("published");
+    setStatus(role === "mentor" ? "draft" : "published");
     setFormError(null);
     setFormOpen(true);
   };
@@ -112,7 +119,7 @@ export function VideoManagement({ role }: { role: "admin" | "mentor" }) {
     setDescription(item.description);
     setDurationMinutes(item.durationMinutes);
     setAccessLevel(item.accessLevel);
-    setStatus(item.status);
+    setStatus(item.status === "published" ? "published" : "draft");
     setFormError(null);
     setFormOpen(true);
   };
@@ -171,6 +178,24 @@ export function VideoManagement({ role }: { role: "admin" | "mentor" }) {
     );
   };
 
+  const handleSubmitForReview = async (item: VideoItem) => {
+    const ok = await confirm({
+      title: "Ajukan Video untuk Peninjauan?",
+      message: `Video "${item.title}" akan dikirim ke Administrator untuk ditinjau sebelum diterbitkan ke siswa.`,
+      confirmLabel: "Ya, Ajukan",
+      variant: "brand",
+    });
+    if (!ok) return;
+    await run(
+      `submit-video-${item.id}`,
+      async () => {
+        await request(`${basePath}/${item.id}/submit`, { method: "POST" });
+        await loadVideos();
+      },
+      { successMessage: `Video "${item.title}" berhasil diajukan ke Admin untuk peninjauan.` },
+    );
+  };
+
   const columns: ColumnDef<VideoItem>[] = [
     {
       key: "title",
@@ -224,8 +249,24 @@ export function VideoManagement({ role }: { role: "admin" | "mentor" }) {
       sortable: true,
       render: (row) => (
         <StatusBadge
-          status={row.status === "published" ? "Aktif" : "Draft"}
-          variant={row.status === "published" ? "success" : "muted"}
+          status={
+            row.status === "published"
+              ? "Aktif"
+              : row.status === "pending_review"
+                ? "Menunggu Peninjauan"
+                : row.status === "rejected"
+                  ? "Ditolak"
+                  : "Draft"
+          }
+          variant={
+            row.status === "published"
+              ? "success"
+              : row.status === "pending_review"
+                ? "warning"
+                : row.status === "rejected"
+                  ? "danger"
+                  : "muted"
+          }
         />
       ),
     },
@@ -276,6 +317,17 @@ export function VideoManagement({ role }: { role: "admin" | "mentor" }) {
           }}
           customRowActions={(row) => (
             <div className="flex items-center gap-1.5">
+              {role === "mentor" && (row.status === "draft" || row.status === "rejected") ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSubmitForReview(row)}
+                  title="Ajukan video ke Admin untuk ditinjau"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-600"
+                >
+                  <Icon name="review" className="size-3.5" />
+                  <span>Ajukan</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => openEdit(row)}

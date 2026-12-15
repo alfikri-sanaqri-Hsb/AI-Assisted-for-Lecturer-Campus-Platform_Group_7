@@ -160,9 +160,11 @@ export class QuestionBankService {
    * Mengajukan soal untuk diverifikasi Admin (Mentor).
    */
   async submitForReview(id: string, mentorName: string, mentorId: string): Promise<QuestionBankItem> {
-    const existing = await questionBankRepository.getById(id);
-    if (!existing) throw new Error("Soal tidak ditemukan.");
-    if (!isApiDomain("questions") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun soal.");
+    if (!isApiDomain("questions")) {
+      const existing = await questionBankRepository.getById(id);
+      if (!existing) throw new Error("Soal tidak ditemukan.");
+      if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan penyusun soal.");
+    }
 
     return questionBankRepository.updateStatus(
       id,

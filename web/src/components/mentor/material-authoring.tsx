@@ -6,7 +6,9 @@ import { StatusBadge } from "@/components/ui/data-table/status-badge";
 import { GlassModal } from "@/components/ui/data-table/table-modal";
 import { MaterialFormModal, type MaterialFormPayload } from "@/components/shared/material-form-modal";
 import { Icon } from "@/components/ui/icon";
-import { ErrorState } from "@/components/ui/async-state";
+import { ActionAlert, ErrorState } from "@/components/ui/async-state";
+import { useActionRunner } from "@/components/ui/use-action-runner";
+import { useConfirmDialog } from "@/components/ui/app-feedback-provider";
 import { materialService } from "@/services";
 import { formatDateTimeId } from "@/lib/format";
 import type { LearningMaterial, MaterialFormat, ContentStatus } from "@/types";
@@ -17,6 +19,8 @@ export function MentorMaterialAuthoring() {
   const [materials, setMaterials] = useState<LearningMaterial[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { run, notice, dismiss } = useActionRunner();
+  const confirm = useConfirmDialog();
 
   // Modal Detail & Riwayat
   const [detailItem, setDetailItem] = useState<LearningMaterial | null>(null);
@@ -39,9 +43,22 @@ export function MentorMaterialAuthoring() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const handleSubmitForReview = async (id: string) => {
-    await materialService.submitForReview(id, ACTIVE_MOCK_MENTOR.name, ACTIVE_MOCK_MENTOR.id);
-    loadData();
+  const handleSubmitForReview = async (item: LearningMaterial) => {
+    const ok = await confirm({
+      title: "Ajukan Materi ke Admin?",
+      message: `Materi "${item.title}" akan dikirim ke antrean Peninjauan Konten Administrator untuk diverifikasi.`,
+      confirmLabel: "Ya, Ajukan",
+      variant: "brand",
+    });
+    if (!ok) return;
+    await run(
+      `submit-material-${item.id}`,
+      async () => {
+        await materialService.submitForReview(item.id, ACTIVE_MOCK_MENTOR.name, ACTIVE_MOCK_MENTOR.id);
+        await loadData();
+      },
+      { successMessage: `Materi "${item.title}" berhasil diajukan ke Admin.` },
+    );
   };
 
   const columns: ColumnDef<LearningMaterial>[] = [
@@ -232,6 +249,7 @@ export function MentorMaterialAuthoring() {
 
   return (
     <>
+      {notice ? <ActionAlert tone={notice.tone} message={notice.message} onDismiss={dismiss} /> : null}
       <div className="mb-3 flex justify-end">
         <button
           type="button"
@@ -308,9 +326,9 @@ export function MentorMaterialAuthoring() {
             {(item.status === "DRAFT" || item.status === "REJECTED") && (
               <button
                 type="button"
-                onClick={() => handleSubmitForReview(item.id)}
+                onClick={() => void handleSubmitForReview(item)}
                 title="Ajukan ke Admin untuk Diverifikasi"
-                className="inline-flex items-center gap-1 rounded-lg bg-brand-500 hover:bg-brand-600 text-white px-2 py-1 text-xs font-semibold shadow-xs transition-colors"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-500 hover:bg-brand-600 text-white px-2 py-1 text-xs font-semibold shadow-xs transition-colors"
               >
                 <Icon name="review" className="size-3.5" />
                 <span>Ajukan</span>

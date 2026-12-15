@@ -370,7 +370,12 @@ export class ApiMaterialRepository implements IMaterialRepository {
   }
 
   async getById(id: string): Promise<LearningMaterial | null> {
-    requireRole("admin");
+    const role = requireRole("admin", "mentor");
+    if (role === "mentor") {
+      const rows = await fetchApi<unknown[]>("/panel/mentor/materials");
+      const list = Array.isArray(rows) ? rows.map(mapMaterial) : [];
+      return list.find((item) => String(item.id) === String(id)) ?? null;
+    }
     const raw = await fetchApi<unknown>(`/admin/materials/${encodeURIComponent(id)}`);
     return raw ? mapMaterial(raw) : null;
   }

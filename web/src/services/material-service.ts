@@ -49,18 +49,20 @@ export class MaterialService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<LearningMaterial> {
-    const existing = await materialRepository.getById(id);
-    if (!existing) {
-      throw new Error("Materi tidak ditemukan.");
-    }
-
-    if (requesterRole === "mentor") {
-      if (!isApiDomain("materials") && existing.authorId !== mentorId) {
-        throw new Error("Akses Ditolak: Anda hanya dapat mengedit materi yang Anda susun.");
+    if (!isApiDomain("materials")) {
+      const existing = await materialRepository.getById(id);
+      if (!existing) {
+        throw new Error("Materi tidak ditemukan.");
       }
 
-      if (existing.status === "PUBLISHED") {
-        throw new Error("Akses Ditolak: Materi yang sudah diterbitkan tidak boleh diedit langsung. Ajukan penarikan atau revisi melalui Admin.");
+      if (requesterRole === "mentor") {
+        if (existing.authorId !== mentorId) {
+          throw new Error("Akses Ditolak: Anda hanya dapat mengedit materi yang Anda susun.");
+        }
+
+        if (existing.status === "PUBLISHED") {
+          throw new Error("Akses Ditolak: Materi yang sudah diterbitkan tidak boleh diedit langsung. Ajukan penarikan atau revisi melalui Admin.");
+        }
       }
     }
 
@@ -75,9 +77,11 @@ export class MaterialService {
     mentorName: string,
     mentorId: string
   ): Promise<LearningMaterial> {
-    const existing = await materialRepository.getById(id);
-    if (!existing) throw new Error("Materi tidak ditemukan.");
-    if (!isApiDomain("materials") && existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan pemilik materi.");
+    if (!isApiDomain("materials")) {
+      const existing = await materialRepository.getById(id);
+      if (!existing) throw new Error("Materi tidak ditemukan.");
+      if (existing.authorId !== mentorId) throw new Error("Akses Ditolak: Bukan pemilik materi.");
+    }
 
     return materialRepository.updateStatus(
       id,
@@ -154,15 +158,17 @@ export class MaterialService {
     requesterRole: "admin" | "mentor",
     mentorId?: string
   ): Promise<boolean> {
-    const existing = await materialRepository.getById(id);
-    if (!existing) return false;
+    if (!isApiDomain("materials")) {
+      const existing = await materialRepository.getById(id);
+      if (!existing) return false;
 
-    if (requesterRole === "mentor") {
-      if (!isApiDomain("materials") && existing.authorId !== mentorId) {
-        throw new Error("Akses Ditolak: Hanya boleh menghapus materi milik sendiri.");
-      }
-      if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {
-        throw new Error("Akses Ditolak: Hanya materi berstatus Draft atau Ditolak yang dapat dihapus oleh Mentor.");
+      if (requesterRole === "mentor") {
+        if (existing.authorId !== mentorId) {
+          throw new Error("Akses Ditolak: Hanya boleh menghapus materi milik sendiri.");
+        }
+        if (existing.status !== "DRAFT" && existing.status !== "REJECTED") {
+          throw new Error("Akses Ditolak: Hanya materi berstatus Draft atau Ditolak yang dapat dihapus oleh Mentor.");
+        }
       }
     }
 

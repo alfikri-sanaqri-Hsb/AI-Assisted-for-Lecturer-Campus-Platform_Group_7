@@ -140,11 +140,9 @@ export function AppShell({
           </Link>
           )}
         </div>
-        {realAuth ? (
-          <div className="shrink-0 p-3 pt-1 pb-4">
-            <LogoutButton />
-          </div>
-        ) : null}
+        <div className="shrink-0 p-3 pt-1 pb-4">
+          <LogoutButton variant="sidebar" />
+        </div>
       </aside>
 
       <div className="app-main relative z-10 flex min-h-dvh flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain">
@@ -180,6 +178,8 @@ export function AppShell({
           <HeaderTools role={role} />
 
           <SessionIdentity role={role} />
+
+          <LogoutButton variant="navbar" />
         </header>
 
         <main
