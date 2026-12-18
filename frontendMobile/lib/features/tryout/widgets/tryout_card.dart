@@ -21,6 +21,7 @@ class TryoutCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final premium = item.isPremium;
+    final locked = item.isLocked;
 
     return AppSurfaceCard(
       children: [
@@ -38,18 +39,40 @@ class TryoutCard extends StatelessWidget {
         Row(
           spacing: 12,
           children: [
-            const _TryoutLogo(asset: _logoAsset),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const _TryoutLogo(asset: _logoAsset),
+                if (locked)
+                  const Positioned(
+                    right: -4,
+                    bottom: -4,
+                    child: CircleAvatar(
+                      radius: 11,
+                      child: Icon(Icons.lock, size: 13),
+                    ),
+                  ),
+              ],
+            ),
             Expanded(
-              child: Text(item.title, style: DS.itemTitle.copyWith(height: 1.45)),
+              child: Text(
+                item.title,
+                style: DS.itemTitle.copyWith(height: 1.45),
+              ),
             ),
           ],
         ),
-        AppInfoRow.icon(icon: LucideIcons.calendarDays, text: item.scheduleLabel),
+        AppInfoRow.icon(
+          icon: LucideIcons.calendarDays,
+          text: item.scheduleLabel,
+        ),
         AppInfoRow.icon(icon: LucideIcons.clipboardList, text: item.summary),
         const Divider(height: 1, thickness: 1, color: DS.borderSoft),
         Text(item.statusNote, style: DS.caption),
         AppActionButton(
-          label: premium ? 'Lihat detail' : 'Daftar tryout',
+          label: locked
+              ? 'Upgrade Premium'
+              : (premium ? 'Lihat detail' : 'Daftar tryout'),
           variant: premium ? AppActionVariant.soft : AppActionVariant.filled,
           height: 48,
           onPressed: onAction,

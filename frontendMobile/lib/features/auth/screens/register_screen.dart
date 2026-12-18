@@ -3,10 +3,77 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import '../widgets/auth_logo_card.dart';
 import '../widgets/auth_footer.dart';
-import '../../main_navigation.dart';
+import '../services/auth_service.dart';
+import '../../../core/widgets/top_toast.dart';
 
-class RegisterScreen extends StatelessWidget {
+class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _register() async {
+    if (_nameController.text.trim().isEmpty ||
+        _emailController.text.trim().isEmpty ||
+        _passwordController.text.isEmpty ||
+        _confirmPasswordController.text.isEmpty) {
+      setState(
+        () => _error =
+            'Nama, email, kata sandi, dan konfirmasi kata sandi wajib diisi.',
+      );
+      return;
+    }
+    if (_passwordController.text.length < 6) {
+      setState(() => _error = 'Password minimal 6 karakter.');
+      return;
+    }
+    if (_passwordController.text != _confirmPasswordController.text) {
+      setState(() => _error = 'Konfirmasi kata sandi tidak sama.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AuthService.register(
+        fullName: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      showTopToast(context, 'Berhasil Daftar');
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +112,7 @@ class RegisterScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 5),
                         ),
@@ -75,28 +142,50 @@ class RegisterScreen extends StatelessWidget {
                         _buildInputField(
                           hintText: 'Nama Lengkap (Contoh: Fauzan)',
                           icon: Icons.person_outline,
+                          controller: _nameController,
                         ),
                         const SizedBox(height: 12),
 
                         _buildInputField(
                           hintText: 'Alamat Email Aktif',
                           icon: Icons.mail_outline,
+                          controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 12),
-
-                        _buildInputField(
-                          hintText: 'No. WhatsApp / HP',
-                          icon: Icons.phone_outlined,
-                          keyboardType: TextInputType.phone,
                         ),
                         const SizedBox(height: 12),
 
                         _buildInputField(
                           hintText: 'Buat Kata sandi',
                           icon: Icons.lock_outline,
-                          isObscure: true,
+                          controller: _passwordController,
+                          isObscure: _obscurePassword,
+                          onToggleObscure: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
+                        const SizedBox(height: 12),
+
+                        _buildInputField(
+                          hintText: 'Konfirmasi Kata sandi',
+                          icon: Icons.lock_outline,
+                          controller: _confirmPasswordController,
+                          isObscure: _obscureConfirmPassword,
+                          onToggleObscure: () => setState(
+                            () => _obscureConfirmPassword =
+                                !_obscureConfirmPassword,
+                          ),
+                        ),
+
+                        if (_error != null) ...[
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(color: Color(0xFFB42318)),
+                            ),
+                          ),
+                        ],
 
                         const SizedBox(height: 20),
 
@@ -105,15 +194,7 @@ class RegisterScreen extends StatelessWidget {
                           width: double.infinity,
                           height: 50,
                           child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.pushAndRemoveUntil(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const MainNavigation(),
-                                ),
-                                (route) => false,
-                              );
-                            },
+                            onPressed: _loading ? null : _register,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF1E78E6),
                               shape: RoundedRectangleBorder(
@@ -121,14 +202,22 @@ class RegisterScreen extends StatelessWidget {
                               ),
                               elevation: 0,
                             ),
-                            child: const Text(
-                              'Buat Akun Sahabat',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            child: _loading
+                                ? const SizedBox.square(
+                                    dimension: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Buat Akun Sahabat',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                           ),
                         ),
 
@@ -184,7 +273,7 @@ class RegisterScreen extends StatelessWidget {
   }
 
   // Header Toggle Tab
-    Widget _buildToggleHeader(BuildContext context) {
+  Widget _buildToggleHeader(BuildContext context) {
     return Container(
       height: 52,
       padding: const EdgeInsets.all(3),
@@ -200,9 +289,7 @@ class RegisterScreen extends StatelessWidget {
               onTap: () {
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => const LoginScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const LoginScreen()),
                 );
               },
               borderRadius: BorderRadius.circular(13),
@@ -223,7 +310,7 @@ class RegisterScreen extends StatelessWidget {
             ),
           ),
 
-          // Tab Daftar Baru 
+          // Tab Daftar Baru
           Expanded(
             child: Container(
               height: double.infinity,
@@ -234,7 +321,11 @@ class RegisterScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
-                  Icon(Icons.person_add_alt_1, color: Color(0xFF1E78E6), size: 18),
+                  Icon(
+                    Icons.person_add_alt_1,
+                    color: Color(0xFF1E78E6),
+                    size: 18,
+                  ),
                   SizedBox(width: 8),
                   Text(
                     'Daftar Baru',
@@ -256,12 +347,15 @@ class RegisterScreen extends StatelessWidget {
   Widget _buildInputField({
     required String hintText,
     required IconData icon,
+    required TextEditingController controller,
     bool isObscure = false,
+    VoidCallback? onToggleObscure,
     TextInputType keyboardType = TextInputType.text,
   }) {
     return SizedBox(
       height: 48,
       child: TextField(
+        controller: controller,
         obscureText: isObscure,
         keyboardType: keyboardType,
         style: const TextStyle(fontSize: 13, color: Colors.black87),
@@ -269,6 +363,21 @@ class RegisterScreen extends StatelessWidget {
           hintText: hintText,
           hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13),
           prefixIcon: Icon(icon, color: Colors.grey.shade600, size: 20),
+          suffixIcon: onToggleObscure == null
+              ? null
+              : IconButton(
+                  onPressed: onToggleObscure,
+                  tooltip: isObscure
+                      ? 'Tampilkan kata sandi'
+                      : 'Sembunyikan kata sandi',
+                  icon: Icon(
+                    isObscure
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: Colors.grey.shade600,
+                    size: 20,
+                  ),
+                ),
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           filled: true,
           fillColor: const Color(0xFFE5EBF2),
